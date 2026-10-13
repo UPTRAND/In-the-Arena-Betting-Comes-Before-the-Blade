@@ -22,6 +22,8 @@ namespace InTheArena.UI
         private readonly Dictionary<string, QuestSpeechBubbleView> m_Bubbles = new Dictionary<string, QuestSpeechBubbleView>();
         private readonly Dictionary<string, LobbyNpcView> m_NpcsById = new Dictionary<string, LobbyNpcView>();
         private LobbyPlazaController m_Plaza;
+        private LobbyUIFlowController m_LobbyFlow;
+        private bool m_NpcBubblesVisible;
         private float m_NextRefresh;
         private bool m_TriedEmergencyIntro;
 
@@ -48,8 +50,69 @@ namespace InTheArena.UI
         public override void OnOpened()
         {
             base.OnOpened();
+            BindLobbyFlow();
             BindPlaza();
             Refresh();
+        }
+
+        /// <summary>HUD 생성·재활성화 시 현재 로비 화면 상태를 즉시 반영합니다.</summary>
+        private void OnEnable()
+        {
+            BindLobbyFlow();
+        }
+
+        /// <summary>숨겨진 HUD는 Flow 이벤트를 해제하고 다시 열릴 때 최신 상태로 연결합니다.</summary>
+        private void OnDisable()
+        {
+            UnbindLobbyFlow();
+        }
+
+        /// <summary>퀘스트·우편 버튼을 유지하면서 NPC 말풍선의 표시와 입력만 제어합니다.</summary>
+        public void SetNpcBubblesVisible(bool visible)
+        {
+            m_NpcBubblesVisible = visible;
+            if (m_BubbleRoot != null)
+            {
+                m_BubbleRoot.gameObject.SetActive(visible);
+            }
+
+            if (visible)
+            {
+                // Stage 복귀 시 다음 주기까지 기다리지 않고 상태와 위치를 즉시 복원합니다.
+                BindPlaza();
+                Refresh();
+                UpdateBubblePositions();
+            }
+        }
+
+        /// <summary>Flow와 생성 순서가 달라도 구독 후 현재 상태를 읽어 표시 누락을 방지합니다.</summary>
+        private void BindLobbyFlow()
+        {
+            if (m_LobbyFlow != null)
+            {
+                return;
+            }
+
+            m_LobbyFlow = FindAnyObjectByType<LobbyUIFlowController>(FindObjectsInactive.Exclude);
+            if (m_LobbyFlow == null)
+            {
+                SetNpcBubblesVisible(false);
+                return;
+            }
+
+            m_LobbyFlow.WorldOverlayVisibilityChanged += SetNpcBubblesVisible;
+            SetNpcBubblesVisible(m_LobbyFlow.IsWorldOverlayVisible);
+        }
+
+        /// <summary>로비 Flow 구독을 정리하여 비활성화·씬 전환 후 콜백을 차단합니다.</summary>
+        private void UnbindLobbyFlow()
+        {
+            if (m_LobbyFlow != null)
+            {
+                m_LobbyFlow.WorldOverlayVisibilityChanged -= SetNpcBubblesVisible;
+            }
+
+            m_LobbyFlow = null;
         }
 
         /// <summary>
@@ -62,6 +125,7 @@ namespace InTheArena.UI
                 return;
             }
 
+            BindLobbyFlow();
             UpdateBubblePositions();
             if (Time.unscaledTime < m_NextRefresh)
             {
@@ -252,6 +316,12 @@ namespace InTheArena.UI
         /// </summary>
         private void UpdateBubblePositions()
         {
+            // 비표시 중에도 퀘스트 갱신은 유지하되 월드 좌표 변환은 실행하지 않습니다.
+            if (!m_NpcBubblesVisible || m_BubbleRoot == null)
+            {
+                return;
+            }
+
             UnityEngine.Camera bubbleCamera = GetCanvasCamera(m_BubbleRoot);
 
             foreach (KeyValuePair<string, QuestSpeechBubbleView> pair in m_Bubbles)
@@ -361,6 +431,8 @@ namespace InTheArena.UI
         /// </summary>
         protected override void OnDestroy()
         {
+            UnbindLobbyFlow();
+
             if (m_Plaza != null)
             {
                 m_Plaza.ResidentsChanged -= OnResidentsChanged;

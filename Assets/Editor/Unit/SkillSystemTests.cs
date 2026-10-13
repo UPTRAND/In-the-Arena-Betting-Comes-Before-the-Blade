@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using InTheArena.Unit;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnitType = InTheArena.Unit.Unit;
 
@@ -122,6 +123,88 @@ namespace InTheArena.Editor.Unit
             Assert.That(second, Is.EqualTo(SkillExecutionResult.Success));
             Assert.That(owner.CurrentHp, Is.EqualTo(owner.MaxHp * 0.5f + 20f));
             Assert.That(runtime.CurrentCooldown, Is.EqualTo(3f));
+        }
+
+        [TestCase(0f, UnitIntentType.BasicAttack)]
+        [TestCase(10f, UnitIntentType.Move)]
+        public void KingsDrink_FullHealthDoesNotPreventNormalActions(
+            float enemyDistance,
+            UnitIntentType expectedIntent)
+        {
+            UnitType owner = CreateKing();
+            UnitType enemy = CreateUnit(1);
+            enemy.transform.position = new Vector3(enemyDistance, 0f, 0f);
+            SkillRuntime runtime = owner.Skills[0];
+            var request = new SkillUseRequest(enemy);
+
+            // 실제 왕 에셋의 조건이 AI 판단과 시전 시작 경로 모두에 적용되어야 합니다.
+            Assert.That(owner.CanUseSkill(request), Is.False);
+            Assert.That(owner.TryUseSkill(request), Is.False);
+            Assert.That(owner.IsCastingSkill, Is.False);
+            Assert.That(DecisionSystem.Decide(owner, enemy, 1f).Type, Is.EqualTo(expectedIntent));
+            Assert.That(runtime.CurrentCooldown, Is.Zero);
+            Assert.That(runtime.RetryRemaining, Is.Zero);
+        }
+
+        [TestCase(75f)]
+        [TestCase(99f)]
+        public void KingsDrink_MissingHealthHealsAndStartsCooldown(float initialHp)
+        {
+            UnitType owner = CreateKing();
+            UnitType enemy = CreateUnit(1);
+            SetField(owner, "m_CurrentHp", initialHp);
+            SkillRuntime runtime = owner.Skills[0];
+            var targets = new SkillTargetSet();
+            var request = new SkillUseRequest(enemy);
+
+            Assert.That(DecisionSystem.Decide(owner, enemy, 1f).Type, Is.EqualTo(UnitIntentType.CastSkill));
+            Assert.That(owner.TryUseSkill(request), Is.True);
+            Assert.That(owner.IsCastingSkill, Is.True);
+            owner.CancelCasting();
+
+            Assert.That(runtime.TryResolve(request, targets), Is.True);
+            Assert.That(targets.Count, Is.EqualTo(1));
+            Assert.That(targets[0].Unit, Is.SameAs(owner));
+
+            SkillExecutionResult result = runtime.Execute(targets);
+
+            // 25 회복과 최대 체력 제한, 성공 시에만 시작되는 기존 쿨다운을 함께 검증합니다.
+            Assert.That(result, Is.EqualTo(SkillExecutionResult.Success));
+            Assert.That(owner.CurrentHp, Is.EqualTo(100f));
+            Assert.That(runtime.CurrentCooldown, Is.EqualTo(7f));
+            Assert.That(runtime.RetryRemaining, Is.Zero);
+
+            SetField(owner, "m_CurrentHp", 80f);
+            Assert.That(owner.CanUseSkill(request), Is.False);
+            runtime.Tick(7f);
+            Assert.That(owner.CanUseSkill(request), Is.True);
+
+            SetField(owner, "m_CurrentHp", owner.MaxHp);
+            Assert.That(owner.CanUseSkill(request), Is.False);
+        }
+
+        [Test]
+        public void KingsDrink_HealthRestoredBeforeExecutionPreservesFailurePolicy()
+        {
+            UnitType owner = CreateKing();
+            SetField(owner, "m_CurrentHp", 80f);
+            SkillRuntime runtime = owner.Skills[0];
+            var targets = new SkillTargetSet();
+            var request = new SkillUseRequest(owner);
+            Assert.That(runtime.TryResolve(request, targets), Is.True);
+
+            // 다른 회복으로 시전 도중 풀피가 되면 완료 시 조건을 다시 검사합니다.
+            owner.Heal(20f, owner);
+            SkillExecutionResult result = runtime.Execute(targets);
+
+            Assert.That(result, Is.EqualTo(SkillExecutionResult.NoEffect));
+            Assert.That(runtime.CurrentCooldown, Is.Zero);
+            Assert.That(runtime.RetryRemaining, Is.EqualTo(0.25f));
+
+            runtime.Tick(0.25f);
+            Assert.That(runtime.TryResolve(request, targets), Is.False);
+            Assert.That(targets.Count, Is.Zero);
+            Assert.That(owner.TryUseSkill(request), Is.False);
         }
 
         [Test]
@@ -262,6 +345,38 @@ namespace InTheArena.Editor.Unit
             Assert.That(center.CurrentHp, Is.EqualTo(80f));
             Assert.That(edge.CurrentHp, Is.EqualTo(80f));
             Assert.That(outside.CurrentHp, Is.EqualTo(100f));
+        }
+
+        /// <summary>실제 왕 데이터에 연결된 스킬을 복제하고 회복 VFX만 제외하여 검증합니다.</summary>
+        private UnitType CreateKing()
+        {
+            UnitData kingData = AssetDatabase.LoadAssetAtPath<UnitData>(
+                "Assets/ScriptableObject/Unit/Unit_Base/UnitData_King.asset");
+            SkillData drinkData = AssetDatabase.LoadAssetAtPath<SkillData>(
+                "Assets/ScriptableObject/Unit/Unit_Skill/Skill_Kings_Drink.asset");
+
+            Assert.That(kingData, Is.Not.Null);
+            Assert.That(drinkData, Is.Not.Null);
+            Assert.That(kingData.SkillDatas.Count, Is.EqualTo(1));
+            Assert.That(kingData.SkillDatas[0], Is.SameAs(drinkData));
+            Assert.That(drinkData.IsValid(), Is.True);
+            Assert.That(drinkData.ExecutionMode, Is.EqualTo(SkillExecutionMode.BehaviorThenEffects));
+            Assert.That(drinkData.Behavior, Is.TypeOf<RequireMissingHealthSkillBehavior>());
+            Assert.That(drinkData.Description, Does.Contain("25"));
+            Assert.That(drinkData.CastTime, Is.EqualTo(1.2f));
+
+            SkillData skill = Object.Instantiate(drinkData);
+            m_Created.Add(skill);
+
+            // 공유 에셋은 변경하지 않고 테스트에서만 회복 VFX 생성을 생략합니다.
+            Assert.That(skill.Effects.Count, Is.EqualTo(1));
+            Assert.That(skill.Effects[0], Is.TypeOf<HealSkillEffect>());
+            SetField(skill.Effects[0], "m_HealVfxPrefab", null);
+
+            UnitType owner = CreateUnit(0);
+            SetField(owner.UnitData, "m_SkillDatas", new List<SkillData> { skill });
+            owner.Initialize(owner.UnitData, 0);
+            return owner;
         }
 
         private UnitType CreateUnit(int team)

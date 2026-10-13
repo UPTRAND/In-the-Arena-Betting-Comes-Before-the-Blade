@@ -113,10 +113,10 @@ TextureImporter:
       name: "ChatGPT_Image_2026\uB144_8\uC6D4_7\uC77C_\uC624\uC804_06_12_14-removebg-preview_0"
       rect:
         serializedVersion: 2
-        x: 59
-        y: 46
-        width: 197
-        height: 209
+        x: 58
+        y: 42
+        width: 200
+        height: 212
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -125,7 +125,7 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: ae562a6a6c46249408b3758222b44789
+      spriteID: 24bb152963cf1f64b8a0b58ca3c9232c
       internalID: 836791550
       vertices: []
       indices: 
@@ -135,10 +135,10 @@ TextureImporter:
       name: "ChatGPT_Image_2026\uB144_8\uC6D4_7\uC77C_\uC624\uC804_06_12_14-removebg-preview_1"
       rect:
         serializedVersion: 2
-        x: 315
-        y: 46
-        width: 204
-        height: 209
+        x: 314
+        y: 42
+        width: 205
+        height: 216
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -147,7 +147,7 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 8a7a404e41b1af047b33cec2a0665de3
+      spriteID: d6d085805d918a741b302274ebbef185
       internalID: -1492589472
       vertices: []
       indices: 
@@ -157,10 +157,10 @@ TextureImporter:
       name: "ChatGPT_Image_2026\uB144_8\uC6D4_7\uC77C_\uC624\uC804_06_12_14-removebg-preview_2"
       rect:
         serializedVersion: 2
-        x: 584
-        y: 40
-        width: 216
-        height: 223
+        x: 582
+        y: 36
+        width: 218
+        height: 226
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -169,7 +169,7 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 81c5e3835602dda4a8bf8c165433e294
+      spriteID: 9422f78e819bf8047884b22e8a1549fd
       internalID: 126461900
       vertices: []
       indices: 
