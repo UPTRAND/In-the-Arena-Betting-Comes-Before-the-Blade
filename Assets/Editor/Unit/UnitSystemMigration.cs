@@ -33,7 +33,7 @@ namespace InTheArena.Editor.Unit
         [MenuItem("Tools/In The Arena/Unit/Create Skill System Example Assets")]
         public static void CreateSkillSystemExampleAssets()
         {
-            if (!EditorUtility.DisplayDialog("스킬 예제 재생성", "Unit_Skill/Examples와 Unit_Effect/Examples의 예제 설정을 갱신합니다. 운영 기사 데이터는 수정하지 않습니다.", "생성", "취소"))
+            if (!EditorUtility.DisplayDialog("스킬 예제 재생성", "Unit_Skill/Examples와 Unit_Effect/Examples의 예제 설정을 갱신합니다. 기사와 공유하는 철벽 방어 설정도 갱신됩니다.", "생성", "취소"))
             {
                 return;
             }
@@ -106,14 +106,13 @@ namespace InTheArena.Editor.Unit
 
             SkillData shieldSkill = CreateSkill(
                 "Skill_Shield",
-                SkillType.Active,
+                SkillType.Passive,
                 0f,
-                10f,
-                0.2f,
+                5f,
+                0f,
                 new SelfSkillTargeting(),
-                SkillExecutionMode.EffectsOnly,
-                null,
-                CreateStatusEffect(shield));
+                SkillExecutionMode.BehaviorOnly,
+                new IronDefenseSkillBehavior());
 
             var counterBehavior = new CounterAttackSkillBehavior();
             SetField(counterBehavior, "m_AttackPowerRatio", 0.5f);

@@ -11,7 +11,8 @@ namespace InTheArena.Unit
         Attack = 2,
         Casting = 3,
         Stunned = 4,
-        Dead = 5
+        Dead = 5,
+        Airborne = 6
     }
 
     /// <summary>
@@ -22,13 +23,16 @@ namespace InTheArena.Unit
     {
         private UnitActionState m_State;
         private float m_LockRemaining;
+        private bool m_IsStunned;
+        private bool m_IsAirborne;
 
         public UnitActionState State => m_State;
         public float LockRemaining => m_LockRemaining;
         public bool IsAttacking => m_State == UnitActionState.Attack;
         public bool IsCasting => m_State == UnitActionState.Casting;
         public bool IsMoving => m_State == UnitActionState.Moving;
-        public bool IsStunned => m_State == UnitActionState.Stunned;
+        public bool IsStunned => m_IsStunned && !IsDead;
+        public bool IsAirborne => m_IsAirborne && !IsDead;
         public bool IsDead => m_State == UnitActionState.Dead;
         public bool CanStartAction =>
             m_State == UnitActionState.Idle || m_State == UnitActionState.Moving;
@@ -37,6 +41,8 @@ namespace InTheArena.Unit
         {
             m_State = UnitActionState.Idle;
             m_LockRemaining = 0f;
+            m_IsStunned = false;
+            m_IsAirborne = false;
         }
 
         public void Tick(float deltaTime)
@@ -78,6 +84,7 @@ namespace InTheArena.Unit
         {
             if (m_State == UnitActionState.Dead ||
                 m_State == UnitActionState.Stunned ||
+                m_State == UnitActionState.Airborne ||
                 m_State == UnitActionState.Attack ||
                 m_State == UnitActionState.Casting)
                 return;
@@ -86,14 +93,19 @@ namespace InTheArena.Unit
         }
 
         public void SetStunned(bool stunned)
+            => SetControlStates(stunned, m_IsAirborne);
+
+        public void SetControlStates(bool stunned, bool airborne)
         {
             if (m_State == UnitActionState.Dead) return;
-            if (stunned)
+            m_IsStunned = stunned;
+            m_IsAirborne = airborne;
+            if (stunned || airborne)
             {
-                m_State = UnitActionState.Stunned;
+                m_State = airborne ? UnitActionState.Airborne : UnitActionState.Stunned;
                 m_LockRemaining = 0f;
             }
-            else if (m_State == UnitActionState.Stunned)
+            else if (m_State == UnitActionState.Stunned || m_State == UnitActionState.Airborne)
             {
                 m_State = UnitActionState.Idle;
             }
@@ -103,6 +115,8 @@ namespace InTheArena.Unit
         {
             m_State = UnitActionState.Dead;
             m_LockRemaining = 0f;
+            m_IsStunned = false;
+            m_IsAirborne = false;
         }
     }
 }

@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5077f3daa6aba1498feb5e069894957, type: 3}
+  m_Name: UnitData_Bear
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.UnitData
+  m_UnitName: Bear
+  m_DisplayName: "\uACF0"
+  m_Description: "\uC232\uC758 \uC9C0\uBC30\uC790"
+  m_AttackType: 0
+  m_BasicAttackData: {fileID: 11400000, guid: 7fbdcd804aa77b046810082cce5ffcef, type: 2}
+  m_BasicAttackEnabled: 1
+  m_BaseStat:
+    maxHp: 120
+    attackPower: 18
+    defense: 7
+    attackSpeed: 0.4
+    moveSpeed: 0.75
+    attackRange: 1.2
+  m_UnitPrefab: {fileID: 5267566531185355831, guid: 551e4586a9e4d374abbd438cdebf4607, type: 3}
+  m_RedPortrait: {fileID: 519106799, guid: a012da86df3f5a146bfd56a5f178c2f7, type: 3}
+  m_BluePortrait: {fileID: 1646512785, guid: 52b24186f4bf4a5499bc5fcae52497e8, type: 3}
+  m_SkillDatas:
+  - {fileID: 11400000, guid: 407c107b663fbb54b91e707f1e3a4738, type: 2}
+  m_AIData: {fileID: 11400000, guid: 94733aa653a82d34b8283cfb494cdfa2, type: 2}
+  m_StartingStatusEffects: []
+  m_VisualRadius: 0.5

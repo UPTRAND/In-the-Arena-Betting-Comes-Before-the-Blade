@@ -1,0 +1,427 @@
+[
+  {
+    "type": "DamageSkillEffect",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/DamageSkillEffect.cs"
+  },
+  {
+    "type": "MultiHitDamageSkillEffect",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Thief/MultiHitDamageSkillEffect.cs"
+  },
+  {
+    "type": "FixedDamageSkillEffect",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/FixedDamageSkillEffect.cs"
+  },
+  {
+    "type": "AnvilDropSkillEffect",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Blacksmith/AnvilDropSkillEffect.cs"
+  },
+  {
+    "type": "HealSkillEffect",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/HealSkillEffect.cs"
+  },
+  {
+    "type": "SkillCombatLogUtility",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillCombatLogUtility.cs"
+  },
+  {
+    "type": "ApplyStatusEffectSkillEffect",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/ApplyStatusEffectSkillEffect.cs"
+  },
+  {
+    "type": "KnockbackSkillEffect",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/KnockbackSkillEffect.cs"
+  },
+  {
+    "type": "SkillVfxRequest",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillVfxRequest.cs"
+  },
+  {
+    "type": "SkillVfxRequestBus",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillVfxRequestBus.cs"
+  },
+  {
+    "type": "SkillVfxSpawnPosition",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillVfxSpawnPosition.cs"
+  },
+  {
+    "type": "SkillVfxUtility",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillVfxUtility.cs"
+  },
+  {
+    "type": "SpawnVfxSkillEffect",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SpawnVfxSkillEffect.cs"
+  },
+  {
+    "type": "SpawnProjectileSkillEffect",
+    "from": "SkillEffectDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SpawnProjectileSkillEffect.cs"
+  },
+  {
+    "type": "RequireMissingHealthSkillBehavior",
+    "from": "SkillBehaviorDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/King/RequireMissingHealthSkillBehavior.cs"
+  },
+  {
+    "type": "CounterAttackSkillBehavior",
+    "from": "SkillBehaviorDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/CounterAttackSkillBehavior.cs"
+  },
+  {
+    "type": "LifeStealSkillBehavior",
+    "from": "SkillBehaviorDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/LifeStealSkillBehavior.cs"
+  },
+  {
+    "type": "KillBuffSkillBehavior",
+    "from": "SkillBehaviorDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/KillBuffSkillBehavior.cs"
+  },
+  {
+    "type": "HunterWeaponSwitchSkillBehavior",
+    "from": "SkillBehaviorDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Hunter/HunterWeaponSwitchSkillBehavior.cs"
+  },
+  {
+    "type": "SelfSkillTargeting",
+    "from": "SkillTargetingDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SelfSkillTargeting.cs"
+  },
+  {
+    "type": "SingleUnitSkillTargeting",
+    "from": "SkillTargetingDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SingleUnitSkillTargeting.cs"
+  },
+  {
+    "type": "LowestHealthAllySkillTargeting",
+    "from": "SkillTargetingDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/LowestHealthAllySkillTargeting.cs"
+  },
+  {
+    "type": "GroundAtTargetSkillTargeting",
+    "from": "SkillTargetingDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/GroundAtTargetSkillTargeting.cs"
+  },
+  {
+    "type": "AreaSkillTargeting",
+    "from": "SkillTargetingDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/AreaSkillTargeting.cs"
+  },
+  {
+    "type": "TimedStatStatusBehavior",
+    "from": "PlannedUnitSkillDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/TimedStatStatusBehavior.cs"
+  },
+  {
+    "type": "BasicAttackReductionStatusBehavior",
+    "from": "PlannedUnitSkillDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Bear/BasicAttackReductionStatusBehavior.cs"
+  },
+  {
+    "type": "ChargeSpeedStatusBehavior",
+    "from": "PlannedUnitSkillDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Cavalier/ChargeSpeedStatusBehavior.cs"
+  },
+  {
+    "type": "ForwardAreaSkillTargeting",
+    "from": "PlannedUnitSkillDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/GraveDigger/ForwardAreaSkillTargeting.cs"
+  },
+  {
+    "type": "SummonWolfSkillBehavior",
+    "from": "PlannedUnitSkillDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Wolf/SummonWolfSkillBehavior.cs"
+  },
+  {
+    "type": "CavalierChargeSkillBehavior",
+    "from": "PlannedUnitSkillDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Cavalier/CavalierChargeSkillBehavior.cs"
+  },
+  {
+    "type": "EquipPiercingAttackSkillBehavior",
+    "from": "PlannedUnitSkillDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Crossbow/EquipPiercingAttackSkillBehavior.cs"
+  },
+  {
+    "type": "RetryReviveSkillBehavior",
+    "from": "PlannedUnitSkillDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Prince/RetryReviveSkillBehavior.cs"
+  },
+  {
+    "type": "PiercingProjectileAttackDelivery",
+    "from": "PlannedUnitSkillDefinitions.cs",
+    "to": "Assets/Scripts/Unit/Skill/Crossbow/PiercingProjectileAttackDelivery.cs"
+  },
+  {
+    "type": "CrowdControlStatusBehavior",
+    "from": "CrowdControlStatusBehaviors.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/CrowdControlStatusBehavior.cs"
+  },
+  {
+    "type": "RootStatusBehavior",
+    "from": "CrowdControlStatusBehaviors.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/RootStatusBehavior.cs"
+  },
+  {
+    "type": "BlindStatusBehavior",
+    "from": "CrowdControlStatusBehaviors.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/BlindStatusBehavior.cs"
+  },
+  {
+    "type": "AirborneStatusBehavior",
+    "from": "CrowdControlStatusBehaviors.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/AirborneStatusBehavior.cs"
+  },
+  {
+    "type": "SkillType",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillType.cs"
+  },
+  {
+    "type": "SkillExecutionMode",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillExecutionMode.cs"
+  },
+  {
+    "type": "SkillExecutionResult",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillExecutionResult.cs"
+  },
+  {
+    "type": "SkillTargetRelation",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillTargetRelation.cs"
+  },
+  {
+    "type": "SkillTriggerType",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillTriggerType.cs"
+  },
+  {
+    "type": "SkillEventFlags",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillEventFlags.cs"
+  },
+  {
+    "type": "UnitHandle",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/UnitHandle.cs"
+  },
+  {
+    "type": "SkillUseRequest",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillUseRequest.cs"
+  },
+  {
+    "type": "SkillTriggerContext",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillTriggerContext.cs"
+  },
+  {
+    "type": "DamageContext",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/DamageContext.cs"
+  },
+  {
+    "type": "DamageResult",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/DamageResult.cs"
+  },
+  {
+    "type": "HealContext",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/HealContext.cs"
+  },
+  {
+    "type": "SkillTargetSet",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillTargetSet.cs"
+  },
+  {
+    "type": "SkillEffectContext",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillEffectContext.cs"
+  },
+  {
+    "type": "SkillTargetingDefinition",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillTargetingDefinition.cs"
+  },
+  {
+    "type": "SkillEffectDefinition",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillEffectDefinition.cs"
+  },
+  {
+    "type": "SkillBehaviorDefinition",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillBehaviorDefinition.cs"
+  },
+  {
+    "type": "SkillBehaviorRuntime",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillBehaviorRuntime.cs"
+  },
+  {
+    "type": "SkillTargetingUtility",
+    "from": "SkillTypes.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillTargetingUtility.cs"
+  },
+  {
+    "type": "StatusEffectType",
+    "from": "StatusEffectData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/StatusEffectType.cs"
+  },
+  {
+    "type": "StackType",
+    "from": "StatusEffectData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/StackType.cs"
+  },
+  {
+    "type": "StatusEffectBehaviorDefinition",
+    "from": "StatusEffectData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/StatusEffectBehaviorDefinition.cs"
+  },
+  {
+    "type": "StatusEffectData",
+    "from": "StatusEffectData.cs",
+    "to": "Assets/Scripts/Unit/StatusEffectData.cs"
+  },
+  {
+    "type": "StatusEffectRuntime",
+    "from": "StatusEffectData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/StatusEffectRuntime.cs"
+  },
+  {
+    "type": "StatusEffectRuntimePool",
+    "from": "StatusEffectData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/StatusEffectRuntimePool.cs"
+  },
+  {
+    "type": "StatModifierStatusBehavior",
+    "from": "StatusEffectData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/StatModifierStatusBehavior.cs"
+  },
+  {
+    "type": "PeriodicDamageStatusBehavior",
+    "from": "StatusEffectData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/PeriodicDamageStatusBehavior.cs"
+  },
+  {
+    "type": "PeriodicHealStatusBehavior",
+    "from": "StatusEffectData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/PeriodicHealStatusBehavior.cs"
+  },
+  {
+    "type": "StunStatusBehavior",
+    "from": "StatusEffectData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/StunStatusBehavior.cs"
+  },
+  {
+    "type": "SilenceStatusBehavior",
+    "from": "StatusEffectData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SilenceStatusBehavior.cs"
+  },
+  {
+    "type": "ShieldStatusBehavior",
+    "from": "StatusEffectData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/ShieldStatusBehavior.cs"
+  },
+  {
+    "type": "BasicAttackImpactContext",
+    "from": "BasicAttackData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/BasicAttackImpactContext.cs"
+  },
+  {
+    "type": "AttackDeliveryDefinition",
+    "from": "BasicAttackData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/AttackDeliveryDefinition.cs"
+  },
+  {
+    "type": "ImmediateAttackDelivery",
+    "from": "BasicAttackData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/ImmediateAttackDelivery.cs"
+  },
+  {
+    "type": "HomingProjectileAttackDelivery",
+    "from": "BasicAttackData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/HomingProjectileAttackDelivery.cs"
+  },
+  {
+    "type": "AttackImpactEffectDefinition",
+    "from": "BasicAttackData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/AttackImpactEffectDefinition.cs"
+  },
+  {
+    "type": "PrimaryDamageAttackEffect",
+    "from": "BasicAttackData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/PrimaryDamageAttackEffect.cs"
+  },
+  {
+    "type": "AreaDamageAttackEffect",
+    "from": "BasicAttackData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/AreaDamageAttackEffect.cs"
+  },
+  {
+    "type": "ApplyStatusAttackEffect",
+    "from": "BasicAttackData.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/ApplyStatusAttackEffect.cs"
+  },
+  {
+    "type": "BasicAttackData",
+    "from": "BasicAttackData.cs",
+    "to": "Assets/Scripts/Unit/BasicAttackData.cs"
+  },
+  {
+    "type": "IProjectileImpactResolver",
+    "from": "Skill/Projectile.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/IProjectileImpactResolver.cs"
+  },
+  {
+    "type": "ProjectileImpactPayload",
+    "from": "Skill/Projectile.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/ProjectileImpactPayload.cs"
+  },
+  {
+    "type": "ProjectileSimulationState",
+    "from": "Skill/Projectile.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/ProjectileSimulationState.cs"
+  },
+  {
+    "type": "Projectile",
+    "from": "Skill/Projectile.cs",
+    "to": "Assets/Scripts/Unit/Skill/Projectile.cs"
+  },
+  {
+    "type": "SkillRuntime",
+    "from": "SkillRuntime.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/SkillRuntime.cs"
+  },
+  {
+    "type": "StatRankStatusBehavior",
+    "from": "StatRankStatusBehavior.cs",
+    "to": "Assets/Scripts/Unit/Skill/Common/StatRankStatusBehavior.cs"
+  },
+  {
+    "type": "IronDefenseSkillBehavior",
+    "from": "Skill/IronDefenseSkillBehavior.cs",
+    "to": "Assets/Scripts/Unit/Skill/Knight/IronDefenseSkillBehavior.cs"
+  },
+  {
+    "type": "DefenseRankReductionSkillEffect",
+    "from": "Skill/DefenseRankReductionSkillEffect.cs",
+    "to": "Assets/Scripts/Unit/Skill/Lumberjack/DefenseRankReductionSkillEffect.cs"
+  }
+]

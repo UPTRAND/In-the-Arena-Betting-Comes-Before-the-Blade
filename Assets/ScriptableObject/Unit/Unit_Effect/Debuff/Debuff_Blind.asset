@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88304d240c4042c997156566c0bdac45, type: 3}
+  m_Name: Debuff_Blind
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.DebuffData
+  m_EffectName: "\uC2E4\uBA85"
+  m_Description: "\uAE30\uBCF8 \uACF5\uACA9\uC774 \uBE57\uB098\uAC11\uB2C8\uB2E4.
+    \uC2A4\uD0AC \uC0AC\uC6A9\uACFC \uC774\uB3D9\uC740 \uC720\uC9C0\uB429\uB2C8\uB2E4."
+  m_Icon: {fileID: 0}
+  m_Duration: 2
+  m_StackType: 0
+  m_MaxStacks: 1
+  m_Behavior:
+    rid: 4128863279875883102
+  references:
+    version: 2
+    RefIds:
+    - rid: 4128863279875883102
+      type: {class: BlindStatusBehavior, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_MissChance: 1

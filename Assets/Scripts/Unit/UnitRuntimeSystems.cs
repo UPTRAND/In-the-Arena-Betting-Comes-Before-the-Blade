@@ -257,6 +257,10 @@ namespace InTheArena.Unit
             }
         }
         public static event System.Action<float> SimulationStepped;
+        public static event System.Action<Unit, Unit> UnitSummoned;
+
+        public static void NotifyUnitSummoned(Unit summoner, Unit summon)
+            => UnitSummoned?.Invoke(summoner, summon);
 
         /// <summary>새 전투의 논리 시간을 초기화하고 갱신을 재개합니다.</summary>
         public static void BeginBattle()
@@ -280,6 +284,9 @@ namespace InTheArena.Unit
             IsBattleFrozen = true;
             if (s_Instance != null)
             {
+                s_Instance.CaptureUpdateTargets();
+                foreach (UnitHandle handle in s_Instance.m_UpdateSnapshot)
+                    handle.Unit?.ClearBattleEndControlEffects();
                 System.Array.Clear(s_Instance.m_EventQueue, 0, EventCapacity);
                 s_Instance.m_EventHead = 0;
                 s_Instance.m_EventTail = 0;

@@ -129,6 +129,8 @@ namespace InTheArena.MainGame
 
         private void InitializeCombat()
         {
+            BattleSimulation.UnitSummoned -= OnUnitSummoned;
+            BattleSimulation.UnitSummoned += OnUnitSummoned;
             BattleSimulation.PrepareBattle();
             IsPhaseCompleted = false;
             m_IsCombatEnded = false;
@@ -238,6 +240,18 @@ namespace InTheArena.MainGame
             Action<UnitType> handler = _ => OnUnitDied(unit, key);
             m_DeathHandlers[unit] = handler;
             unit.OnDied += handler;
+        }
+
+        private void OnUnitSummoned(UnitType summoner, UnitType summon)
+        {
+            if (m_IsCombatEnded || summoner == null || summon == null || summon.Team != summoner.Team || m_UnitSlots.ContainsKey(summon) ||
+                !m_UnitSlots.TryGetValue(summoner, out UnitSlotKey slot)) return;
+            var units = slot.Team == Team.Red ? Context.TeamAUnits : Context.TeamBUnits;
+            units.Add(summon);
+            RegisterUnitSlot(summon, slot.Team, slot.CellIndex);
+            if (slot.Team == Team.Red) m_RedParticipantCount++;
+            else m_BlueParticipantCount++;
+            OnCombatStateChanged?.Invoke();
         }
 
         private void OnUnitDied(UnitType deadUnit, UnitSlotKey key)
@@ -794,6 +808,7 @@ namespace InTheArena.MainGame
 
         private void UnsubscribeDeathEvents()
         {
+            BattleSimulation.UnitSummoned -= OnUnitSummoned;
             foreach (var pair in m_DeathHandlers)
             {
                 if (pair.Key != null) pair.Key.OnDied -= pair.Value;

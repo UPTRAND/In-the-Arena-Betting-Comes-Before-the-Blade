@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5077f3daa6aba1498feb5e069894957, type: 3}
+  m_Name: UnitData_GraveDigger
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.UnitData
+  m_UnitName: GraveDigger
+  m_DisplayName: "\uB3C4\uAD74\uAFBC"
+  m_Description: "\uBB18\uC9C0\uC758 \uAC10\uC2DC\uC790"
+  m_AttackType: 0
+  m_BasicAttackData: {fileID: 11400000, guid: 287cf64c559cc904284ef3619ae50f2a, type: 2}
+  m_BasicAttackEnabled: 1
+  m_BaseStat:
+    maxHp: 80
+    attackPower: 22
+    defense: 2
+    attackSpeed: 0.6
+    moveSpeed: 0.95
+    attackRange: 1.2
+  m_UnitPrefab: {fileID: 1816786200517335281, guid: afa3ce37fdab1ca46845cc6f45aaa5ec, type: 3}
+  m_RedPortrait: {fileID: -1058942937, guid: e29ba795528766f4595c0d11ad624a39, type: 3}
+  m_BluePortrait: {fileID: -68457308, guid: 1c11af4de8548624d8247f18c481007a, type: 3}
+  m_SkillDatas:
+  - {fileID: 11400000, guid: 8859512694dc5c64abcb1bc60fc91743, type: 2}
+  m_AIData: {fileID: 11400000, guid: 94733aa653a82d34b8283cfb494cdfa2, type: 2}
+  m_StartingStatusEffects: []
+  m_VisualRadius: 0.5

@@ -49,6 +49,14 @@ namespace InTheArena.Unit
         [SerializeField] private Transform m_HitAnchor;
         [SerializeField] private Sprite[] m_RedTeamSprites = Array.Empty<Sprite>();
 
+        [Header("발밑 그림자")]
+        [Tooltip("유닛 시각 반경의 지름에 곱하는 지면 그림자의 가로/세로 배율")]
+        [SerializeField] private Vector2 m_GroundShadowSize = new Vector2(1f, 0.55f);
+        [Tooltip("에어본 시 유지할 최소 그림자 크기 (지상 크기 대비 비율)")]
+        [SerializeField, Range(0.01f, 1f)] private float m_GroundShadowMinimumScale = 0.45f;
+        [Tooltip("이 높이부터는 그림자가 더 이상 작아지지 않습니다.")]
+        [SerializeField, Min(0.01f)] private float m_GroundShadowShrinkHeight = 1.2f;
+
         [Header("시각 효과")]
         [SerializeField] private Material m_HitFlashMaterial;
         [SerializeField] private Material m_OriginalMaterial;
@@ -62,17 +70,26 @@ namespace InTheArena.Unit
         private UnitData m_UnitData;
         private UnitStat m_BaseStat;
         private UnitStat m_CurrentStat;
+        private UnitStat m_RankBaseStat;
+        private readonly UnitStatRankState m_StatRanks = new UnitStatRankState();
         private UnitStat m_StatModifierBuffSum;
         private UnitStat m_StatModifierDebuffSum;
         private UnitStat m_WeaponStatOverride;
         private bool m_HasWeaponStatOverride;
         private BasicAttackData m_BasicAttackOverride;
         private float m_CurrentHp;
+        private float m_BasicAttackPowerModifier;
         private float m_AttackCooldown;
         private BasicAttackData m_PendingProjectileAttackData;
         private UnitHandle m_PendingProjectileAttackTarget;
         private float m_PendingProjectileAttackRemaining;
         private bool m_IsSilenced;
+        private bool m_IsRooted;
+        private float m_BasicAttackMissChance;
+        private float m_AirborneVisualHeight;
+        private float m_PreviousAirborneVisualHeight;
+        private Vector3 m_VisualRootRestPosition;
+        private bool m_HasVisualRootRestPosition;
         private bool m_IsInitialized;
         private bool m_IsRegistered;
         private bool m_HoldDeathPresentation;
@@ -88,6 +105,7 @@ namespace InTheArena.Unit
         private Vector3 m_SimulationPosition;
         private readonly UnitActionController m_ActionController = new UnitActionController();
         private UnitAnimationPresenter m_AnimationPresenter;
+        private UnitGroundShadowPresenter m_GroundShadow;
 
         private readonly List<StatusEffectRuntime> m_ActiveDataEffects = new List<StatusEffectRuntime>(8);
 
@@ -137,6 +155,8 @@ namespace InTheArena.Unit
         public float CurrentHp => m_CurrentHp;
         public float MaxHp => m_CurrentStat.maxHp;
         public float CurrentAttackPower => m_CurrentStat.attackPower;
+        public float BasicAttackPower => Mathf.Max(0f, m_RankBaseStat.attackPower *
+            UnitStatRankState.Multiplier(m_StatRanks.BasicAttackStage) + m_BasicAttackPowerModifier);
         public float CurrentDefense => m_CurrentStat.defense;
         public float CurrentAttackSpeed => m_CurrentStat.attackSpeed;
         public float CurrentMoveSpeed => m_CurrentStat.moveSpeed;
@@ -148,6 +168,11 @@ namespace InTheArena.Unit
         public bool IsDead => m_IsInitialized && m_CurrentHp <= 0f;
         public UnitActionState ActionState => m_ActionController.State;
         public bool IsStunned => m_ActionController.IsStunned;
+        public bool IsAirborne => m_ActionController.IsAirborne;
+        public bool IsRooted => m_IsRooted;
+        public bool IsBlinded => m_BasicAttackMissChance > 0f;
+        public float BasicAttackMissChance => m_BasicAttackMissChance;
+        public float AirborneVisualHeight => m_AirborneVisualHeight;
         public bool IsSilenced => m_IsSilenced;
         public bool IsCastingSkill => m_ActionController.IsCasting;
         public bool IsAttacking => m_ActionController.IsAttacking;
@@ -167,7 +192,7 @@ namespace InTheArena.Unit
             m_ActionController.State,
             m_AttackCooldown);
         internal bool IsDeathPresentationHeld => m_HoldDeathPresentation;
-        public bool CanAttack => m_IsInitialized && !IsDead &&
+        public bool CanAttack => m_IsInitialized && m_UnitData.BasicAttackEnabled && !IsDead &&
                                  !BattleSimulation.IsBattleFrozen && m_ForcedMoveRemaining <= 0f &&
                                  m_ActionController.CanStartAction && m_AttackCooldown <= 0f;
         public SkillRuntime Skill => m_RuntimeSkill;
@@ -238,7 +263,10 @@ namespace InTheArena.Unit
             m_Team = team;
             m_BaseStat = data.BaseStat;
             m_CurrentStat = m_BaseStat;
+            m_RankBaseStat = m_BaseStat;
+            m_StatRanks.Clear();
             m_CurrentHp = m_BaseStat.maxHp;
+            m_BasicAttackPowerModifier = 0f;
             m_StatModifierBuffSum = default;
             m_StatModifierDebuffSum = default;
             m_WeaponStatOverride = default;
@@ -331,6 +359,7 @@ namespace InTheArena.Unit
             ClearDataStatusEffects();
             ResetRuntimeSkills();
             StopMovement();
+            m_StatRanks.Clear();
             m_ActionController.Reset();
             m_AnimationPresenter?.Reset();
             m_IsInitialized = false;
@@ -375,6 +404,8 @@ namespace InTheArena.Unit
         {
             if (!m_IsInitialized || IsDead) return;
 
+            m_PreviousAirborneVisualHeight = m_AirborneVisualHeight;
+
             if (m_AttackCooldown > 0f) m_AttackCooldown = Mathf.Max(0f, m_AttackCooldown - deltaTime);
             m_ActionController.Tick(deltaTime);
             UpdatePendingProjectileAttack(deltaTime);
@@ -384,6 +415,7 @@ namespace InTheArena.Unit
 
             UpdateCasting(deltaTime);
             UpdateDataStatusEffects(deltaTime);
+            RefreshControlStates();
             if (IsDead)
             {
                 return;
@@ -413,6 +445,8 @@ namespace InTheArena.Unit
                 ? Vector3.Distance(previousPosition, transform.position) / deltaTime
                 : 0f;
             m_AnimationPresenter?.SetActualSpeed(actualSpeed);
+            PresentAirborneHeight(Mathf.Lerp(m_PreviousAirborneVisualHeight, m_AirborneVisualHeight,
+                Mathf.Clamp01(interpolationAlpha)));
             UpdateFacingDirection();
 
             if (m_HitFlashRemaining > 0f)
@@ -424,6 +458,7 @@ namespace InTheArena.Unit
 
         internal void ApplyBillboard(Quaternion cameraRotation)
         {
+            m_GroundShadow?.AlignToCamera(cameraRotation);
             if (m_VisualRoot == null) return;
             m_VisualRoot.rotation = cameraRotation;
 
@@ -511,6 +546,9 @@ namespace InTheArena.Unit
                 context.Amount *= 1.5f;
             }
 
+            for (int i = 0; i < m_RuntimeSkills.Count && context.Amount > 0f; i++)
+                m_RuntimeSkills[i]?.ModifyIncomingDamage(ref context);
+
             using (UnityEngine.Pool.ListPool<StatusEffectSnapshot>.Get(out var effects))
             {
                 CaptureStatusEffects(effects);
@@ -568,6 +606,8 @@ namespace InTheArena.Unit
 
             if (m_CurrentHp <= 0f)
             {
+                if (TryReviveAfterLethalDamage())
+                    return new DamageResult(finalDamage, context.ShieldAbsorbed, false);
                 Die(attacker);
                 if (attacker != null)
                 {
@@ -633,6 +673,56 @@ namespace InTheArena.Unit
             if (!m_HoldDeathPresentation) gameObject.SetActive(false);
         }
 
+        private bool TryReviveAfterLethalDamage()
+        {
+            for (int i = 0; i < m_RuntimeSkills.Count; i++)
+            {
+                if (!m_RuntimeSkills[i].TryPreventDeath(out float ratio)) continue;
+                CancelCast();
+                StopMovement();
+                ClearPendingProjectileAttack();
+                m_ForcedMoveRemaining = 0f;
+                ClearDataStatusEffects();
+                m_CurrentHp = Mathf.Max(1f, MaxHp * Mathf.Clamp01(ratio));
+                m_ActionController.Reset();
+                m_ActionController.TryBeginAttack(.4f);
+                m_AnimationPresenter?.PlayRevive();
+                OnHpChanged?.Invoke(m_CurrentHp, MaxHp);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>기본 공격 전용 증감은 스킬의 공격력 계수와 분리합니다.</summary>
+        public void AdjustBasicAttackPower(float delta) => m_BasicAttackPowerModifier += delta;
+
+        public int GetStatRank(UnitRankStat stat) => m_StatRanks.GetStage(stat);
+        public int GetBasicAttackRank() => m_StatRanks.BasicAttackStage;
+
+        public int ChangeStatRank(UnitRankStat stat, int delta)
+        {
+            int changed = m_StatRanks.ChangePermanent(stat, delta);
+            RecalculateStats();
+            return changed;
+        }
+
+        public void AdjustTemporaryStatRank(UnitRankStat stat, int delta)
+        {
+            m_StatRanks.AdjustTemporary(stat, delta);
+            RecalculateStats();
+        }
+
+        public void RemoveStatusEffects(StatusEffectData data)
+        {
+            if (data == null) return;
+            using (UnityEngine.Pool.ListPool<StatusEffectSnapshot>.Get(out var effects))
+            {
+                CaptureStatusEffects(effects);
+                for (int i = 0; i < effects.Count; i++)
+                    if (effects[i].IsCurrent && effects[i].Effect.Data == data) RemoveStatusEffect(effects[i].Effect);
+            }
+        }
+
         internal void HoldDeathPresentation()
         {
             if (IsDead) m_HoldDeathPresentation = true;
@@ -678,6 +768,11 @@ namespace InTheArena.Unit
             return true;
         }
 
+        /// <summary>Called once at melee execution or projectile release; flight preserves the result.</summary>
+        public bool RollBasicAttackMiss()
+            => m_BasicAttackMissChance >= 1f ||
+               m_BasicAttackMissChance > 0f && UnityEngine.Random.value < m_BasicAttackMissChance;
+
         private void SchedulePendingProjectileAttack(BasicAttackData attackData, Unit target, float releaseDelay)
         {
             m_PendingProjectileAttackData = attackData;
@@ -688,7 +783,7 @@ namespace InTheArena.Unit
         private void UpdatePendingProjectileAttack(float deltaTime)
         {
             if (m_PendingProjectileAttackData == null) return;
-            if (IsStunned)
+            if (IsStunned || IsAirborne)
             {
                 ClearPendingProjectileAttack();
                 return;
@@ -942,6 +1037,7 @@ namespace InTheArena.Unit
             if (!m_ActionController.TryBeginCast(skill.Data.CastTime)) return;
             m_CastingSkill = skill;
             m_CastRemaining = skill.Data.CastTime;
+            skill.NotifyCastStarted();
             m_AnimationPresenter?.PlayCast();
             OnSkillCastStart?.Invoke(skill);
             if (m_CastRemaining <= 0f) CompleteCast();
@@ -950,7 +1046,7 @@ namespace InTheArena.Unit
         private void UpdateCasting(float deltaTime)
         {
             if (!IsCastingSkill || m_CastingSkill == null) return;
-            if (IsStunned || IsDead)
+            if (IsStunned || IsAirborne || IsDead)
             {
                 CancelCast();
                 return;
@@ -970,6 +1066,7 @@ namespace InTheArena.Unit
             SkillExecutionResult result = skill != null
                 ? skill.Execute(m_CastingTargets)
                 : SkillExecutionResult.Interrupted;
+            skill?.NotifyCastFinished();
             m_CastingTargets.Clear();
             if (result == SkillExecutionResult.Success)
             {
@@ -982,6 +1079,7 @@ namespace InTheArena.Unit
 
         private void CancelCast()
         {
+            m_CastingSkill?.NotifyCastFinished();
             m_ActionController.CompleteCast();
             m_CastingSkill = null;
             m_CastRemaining = 0f;
@@ -1047,20 +1145,69 @@ namespace InTheArena.Unit
         {
             bool stunned = false;
             bool silenced = false;
+            bool rooted = false;
+            bool airborne = false;
+            float missChance = 0f;
+            float visualHeight = 0f;
             for (int i = 0; i < m_ActiveDataEffects.Count; i++)
             {
                 StatusEffectRuntime effect = m_ActiveDataEffects[i];
                 stunned |= effect.GrantsStun;
                 silenced |= effect.GrantsSilence;
+                rooted |= effect.GrantsRoot;
+                airborne |= effect.GrantsAirborne;
+                missChance = Mathf.Max(missChance, effect.BasicAttackMissChance);
+                visualHeight = Mathf.Max(visualHeight, effect.AirborneVisualHeight);
             }
             bool becameStunned = !IsStunned && stunned;
+            bool becameAirborne = !IsAirborne && airborne;
+            bool becameRooted = !m_IsRooted && rooted;
+            bool wasProtectedAction = IsAttacking || IsCastingSkill;
             m_IsSilenced = silenced;
-            if (becameStunned)
+            m_IsRooted = rooted;
+            m_BasicAttackMissChance = Mathf.Clamp01(missChance);
+            m_AirborneVisualHeight = visualHeight;
+            if (becameStunned || becameAirborne || becameRooted)
             {
                 StopMovement();
             }
-            m_ActionController.SetStunned(stunned);
-            if (stunned || silenced) CancelCast();
+            m_ActionController.SetControlStates(stunned, airborne);
+            if (stunned || airborne) ClearPendingProjectileAttack();
+            if (stunned || airborne || silenced) CancelCast();
+            if ((becameStunned || becameAirborne) && wasProtectedAction)
+                m_AnimationPresenter?.PlayControlInterrupt();
+            if (!airborne)
+            {
+                m_PreviousAirborneVisualHeight = 0f;
+                PresentAirborneHeight(0f);
+            }
+        }
+
+        private void PresentAirborneHeight(float height)
+        {
+            m_GroundShadow?.PresentHeight(height);
+            if (m_VisualRoot == null) return;
+            if (!m_HasVisualRootRestPosition)
+            {
+                m_VisualRootRestPosition = m_VisualRoot.localPosition;
+                m_HasVisualRootRestPosition = true;
+            }
+            Vector3 position = m_VisualRootRestPosition + Vector3.up * height;
+            if (m_VisualRoot.localPosition != position) m_VisualRoot.localPosition = position;
+        }
+
+        internal void ClearBattleEndControlEffects()
+        {
+            using (UnityEngine.Pool.ListPool<StatusEffectSnapshot>.Get(out var effects))
+            {
+                CaptureStatusEffects(effects);
+                foreach (StatusEffectSnapshot entry in effects)
+                    if (entry.IsCurrent && entry.Effect.Data.Behavior?.ClearsOnBattleEnd == true)
+                        RemoveStatusEffect(entry.Effect);
+            }
+            m_StatRanks.ClearPermanent();
+            RecalculateStats();
+            m_ForcedMoveRemaining = 0f;
         }
 
         internal void OnShieldAbsorbCallback(float amount) => OnShieldAbsorb?.Invoke(amount);
@@ -1083,7 +1230,7 @@ namespace InTheArena.Unit
             Vector3 targetPosition,
             float stopDistance = 0f)
         {
-            if (IsDead || IsStunned || m_ForcedMoveRemaining > 0f)
+            if (IsDead || IsStunned || IsAirborne || IsRooted || m_ForcedMoveRemaining > 0f)
             {
                 return;
             }
@@ -1119,7 +1266,7 @@ namespace InTheArena.Unit
 
         private void UpdateMovement(float deltaTime)
         {
-            if (!IsMoving || m_CurrentStat.moveSpeed <= 0f)
+            if (!IsMoving || IsStunned || IsAirborne || IsRooted || m_CurrentStat.moveSpeed <= 0f)
             {
                 return;
             }
@@ -1269,7 +1416,8 @@ namespace InTheArena.Unit
                 effectiveBase.attackRange = m_WeaponStatOverride.attackRange;
             }
 
-            m_CurrentStat = effectiveBase + m_StatModifierBuffSum - m_StatModifierDebuffSum;
+            m_RankBaseStat = effectiveBase + m_StatModifierBuffSum - m_StatModifierDebuffSum;
+            m_CurrentStat = m_StatRanks.Apply(m_RankBaseStat);
             m_CurrentStat.maxHp = Mathf.Max(1f, m_CurrentStat.maxHp);
             m_CurrentStat.attackPower = Mathf.Max(0f, m_CurrentStat.attackPower);
             m_CurrentStat.defense = Mathf.Max(0f, m_CurrentStat.defense);
@@ -1426,12 +1574,16 @@ namespace InTheArena.Unit
             m_BillboardSpriteRenderer = m_VisualRoot.GetComponentInChildren<SpriteRenderer>(true);
             if (m_BillboardSpriteRenderer == null && m_SourceSpriteRenderer != null)
             {
-                m_BillboardSpriteRenderer = m_VisualRoot.gameObject.AddComponent<SpriteRenderer>();
+                // Rotate around the feet so the sprite and ground shadow share the same anchor.
+                var billboard = new GameObject("BillboardSprite_Runtime");
+                billboard.layer = m_VisualRoot.gameObject.layer;
+                billboard.transform.SetParent(m_VisualRoot, false);
+                m_BillboardSpriteRenderer = billboard.AddComponent<SpriteRenderer>();
                 CopySpriteRenderer(m_SourceSpriteRenderer, m_BillboardSpriteRenderer);
                 if (m_SourceSpriteRenderer.sprite != null)
                 {
                     m_BillboardSpriteRenderer.transform.localPosition =
-                        Vector3.up * m_SourceSpriteRenderer.sprite.bounds.extents.y;
+                        Vector3.up * -m_SourceSpriteRenderer.sprite.bounds.min.y;
                 }
                 m_SourceSpriteRenderer.enabled = false;
             }
@@ -1440,6 +1592,15 @@ namespace InTheArena.Unit
             EnsureAnchor(ref m_CastAnchor, "CastAnchor", DefaultCastHeight);
             EnsureAnchor(ref m_HitAnchor, "HitAnchor", DefaultHitHeight);
             m_Renderers = m_VisualRoot.GetComponentsInChildren<Renderer>(true);
+
+            m_GroundShadow ??= new UnitGroundShadowPresenter(m_GroundAnchor);
+            m_GroundShadow.Configure(
+                (m_UnitData?.VisualRadius ?? 0.5f) * 2f * m_GroundShadowSize,
+                m_GroundShadowMinimumScale,
+                m_GroundShadowShrinkHeight,
+                m_BillboardSpriteRenderer != null ? m_BillboardSpriteRenderer.sortingLayerID : 0,
+                m_BillboardSpriteRenderer != null ? m_BillboardSpriteRenderer.sortingOrder - 1 : -1);
+            m_GroundShadow.PresentHeight(0f);
         }
 
         private void EnsureAnchor(ref Transform anchor, string anchorName, float height)

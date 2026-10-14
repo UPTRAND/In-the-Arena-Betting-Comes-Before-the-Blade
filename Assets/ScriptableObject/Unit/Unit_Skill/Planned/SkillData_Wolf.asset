@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fe636cbdb659f14788bf8dc9c390321, type: 3}
+  m_Name: SkillData_Wolf
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.SkillData
+  m_SkillName: "\uB291\uB300 \uC9C0\uD718"
+  m_Description: "\uC804\uD22C \uC2DC\uC791\uBD80\uD130 15\uCD08\uB9C8\uB2E4 \uBD80\uD558
+    \uB291\uB300 \uD55C \uB9C8\uB9AC\uB97C \uBD88\uB7EC\uB0B8\uB2E4."
+  m_SkillType: 0
+  m_Icon: {fileID: 1400317129, guid: a3fec83983bd32545a62bd6831d9bc18, type: 3}
+  m_Range: 0
+  m_Cooldown: 15
+  m_CastTime: 0.5833333
+  m_FailureRetryDelay: 0.25
+  m_ExecutionMode: 2
+  m_Targeting:
+    rid: 4128863279875883124
+  m_Effects: []
+  m_Behavior:
+    rid: 4128863279875883125
+  references:
+    version: 2
+    RefIds:
+    - rid: 4128863279875883124
+      type: {class: SelfSkillTargeting, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data: 
+    - rid: 4128863279875883125
+      type: {class: SummonWolfSkillBehavior, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_SummonData: {fileID: 11400000, guid: e9fbd8b18920d3b4b8aa79953f392d2f, type: 2}
+        m_SpawnOffset: 0.7

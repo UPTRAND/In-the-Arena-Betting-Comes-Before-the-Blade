@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5077f3daa6aba1498feb5e069894957, type: 3}
+  m_Name: UnitData_Boar
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.UnitData
+  m_UnitName: Boar
+  m_DisplayName: "\uB3FC\uC9C0"
+  m_Description: "\uC232\uC18D\uC758 \uD0F1\uD06C"
+  m_AttackType: 0
+  m_BasicAttackData: {fileID: 11400000, guid: 5030dff67d85c1045bca41b89941f2b5, type: 2}
+  m_BasicAttackEnabled: 1
+  m_BaseStat:
+    maxHp: 95
+    attackPower: 23
+    defense: 4
+    attackSpeed: 0.55
+    moveSpeed: 1.2
+    attackRange: 1
+  m_UnitPrefab: {fileID: 7673267244631411396, guid: fff117d39addea44e9436ba6daf8d778, type: 3}
+  m_RedPortrait: {fileID: 970423773, guid: 6ef9846b612bd5b4182a81357952e134, type: 3}
+  m_BluePortrait: {fileID: 926645827, guid: 3803239410b6c664cbb403a14d4c6865, type: 3}
+  m_SkillDatas:
+  - {fileID: 11400000, guid: 237016d593e63ed4cbf5b43683749a7d, type: 2}
+  m_AIData: {fileID: 11400000, guid: 94733aa653a82d34b8283cfb494cdfa2, type: 2}
+  m_StartingStatusEffects: []
+  m_VisualRadius: 0.5

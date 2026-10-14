@@ -30,6 +30,9 @@ namespace InTheArena.Unit
         [Tooltip("기본 공격의 전달 방식과 적중 효과")]
         [SerializeField] private BasicAttackData m_BasicAttackData;
 
+        [Tooltip("기본 공격 사용 여부. 공격하지 않는 지원 유닛은 비활성화합니다.")]
+        [SerializeField] private bool m_BasicAttackEnabled = true;
+
         [Header("스탯")]
         [Tooltip("유닛 기본 스탯")]
         [SerializeField] private UnitStat m_BaseStat;
@@ -70,6 +73,8 @@ namespace InTheArena.Unit
         public UnitAttackType AttackType => m_AttackType;
 
         public BasicAttackData BasicAttackData => m_BasicAttackData;
+
+        public bool BasicAttackEnabled => m_BasicAttackEnabled;
 
         /// <summary> 기본 스탯 </summary>
         public UnitStat BaseStat => m_BaseStat;

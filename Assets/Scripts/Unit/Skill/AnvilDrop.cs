@@ -68,6 +68,7 @@ namespace InTheArena.Unit
         private Vector3 m_ImpactVfxOffset;
         private float m_ImpactVfxScale;
         private float m_ImpactVfxDuration;
+        private StatusEffectData m_ImpactStatus;
 
         public void Initialize(
             Unit source,
@@ -85,7 +86,8 @@ namespace InTheArena.Unit
             GameObject impactVfxPrefab,
             Vector3 impactVfxOffset,
             float impactVfxScale,
-            float impactVfxDuration)
+            float impactVfxDuration,
+            StatusEffectData impactStatus = null)
         {
             m_Source = new UnitHandle(source);
             m_ImpactPosition = visualImpactPosition;
@@ -103,6 +105,7 @@ namespace InTheArena.Unit
             m_ImpactVfxOffset = impactVfxOffset;
             m_ImpactVfxScale = Mathf.Max(0f, impactVfxScale);
             m_ImpactVfxDuration = Mathf.Max(0f, impactVfxDuration);
+            m_ImpactStatus = impactStatus;
             m_Elapsed = 0f;
             m_LastStep = 0f;
             m_ActionName = string.IsNullOrWhiteSpace(actionName) ? "스킬" : actionName;
@@ -183,6 +186,8 @@ namespace InTheArena.Unit
                         IsReaction = false
                     };
                     float actualDamage = target.ApplyDamage(in damage);
+                    if (m_ImpactStatus != null && !target.IsDead)
+                        target.ApplyStatusEffect(m_ImpactStatus, source);
                     if (actualDamage <= 0f)
                     {
                         continue;

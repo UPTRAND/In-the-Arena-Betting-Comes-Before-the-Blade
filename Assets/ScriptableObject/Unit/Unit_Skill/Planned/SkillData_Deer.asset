@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fe636cbdb659f14788bf8dc9c390321, type: 3}
+  m_Name: SkillData_Deer
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.SkillData
+  m_SkillName: "\uB4E4\uC5B4\uC62C\uB9AC\uAE30"
+  m_Description: "\uC801 \uD55C \uBA85\uC5D0\uAC8C \uD53C\uD574 30\uACFC \uC5D0\uC5B4\uBCF8
+    0.8\uCD08."
+  m_SkillType: 0
+  m_Icon: {fileID: -919324193, guid: 4e6d02a09219a4f4caa069083ec94c13, type: 3}
+  m_Range: 1.5
+  m_Cooldown: 7
+  m_CastTime: 0.41666666
+  m_FailureRetryDelay: 0.25
+  m_ExecutionMode: 0
+  m_Targeting:
+    rid: 4128863279875883121
+  m_Effects:
+  - rid: 4128863279875883122
+  - rid: 4128863279875883123
+  m_Behavior:
+    rid: -2
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 4128863279875883121
+      type: {class: SingleUnitSkillTargeting, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_ReacquireOnTargetLost: 0
+        m_Relation: 0
+        m_Priority: 0
+        m_IncludeSelf: 1
+    - rid: 4128863279875883122
+      type: {class: FixedDamageSkillEffect, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_Damage: 30
+        m_DefenseReduction: 0
+        m_ImpactVfxPrefab: {fileID: 0}
+        m_ImpactVfxOffset: {x: 0, y: 0, z: 0}
+        m_ImpactVfxScale: 1
+        m_ImpactVfxDuration: 0
+    - rid: 4128863279875883123
+      type: {class: ApplyStatusEffectSkillEffect, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_StatusEffect: {fileID: 11400000, guid: 4b620413d8836ab4188e14d51bbfe067, type: 2}
+        m_DurationOverride: -1

@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fe636cbdb659f14788bf8dc9c390321, type: 3}
+  m_Name: SkillData_GraveDigger
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.SkillData
+  m_SkillName: "\uB545 \uD30C\uAE30"
+  m_Description: "\uC804\uBC29 \uBC94\uC704\uC758 \uC801\uB4E4\uC5D0\uAC8C \uD53C\uD574
+    20\uACFC \uC2E4\uBA85 2\uCD08."
+  m_SkillType: 0
+  m_Icon: {fileID: -68457308, guid: 1c11af4de8548624d8247f18c481007a, type: 3}
+  m_Range: 1.8
+  m_Cooldown: 8
+  m_CastTime: 0.6666667
+  m_FailureRetryDelay: 0.25
+  m_ExecutionMode: 0
+  m_Targeting:
+    rid: 4128863279875883115
+  m_Effects:
+  - rid: 4128863279875883116
+  - rid: 4128863279875883117
+  m_Behavior:
+    rid: -2
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 4128863279875883115
+      type: {class: ForwardAreaSkillTargeting, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_HalfWidth: 0.9
+    - rid: 4128863279875883116
+      type: {class: FixedDamageSkillEffect, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_Damage: 20
+        m_DefenseReduction: 0
+        m_ImpactVfxPrefab: {fileID: 0}
+        m_ImpactVfxOffset: {x: 0, y: 0, z: 0}
+        m_ImpactVfxScale: 1
+        m_ImpactVfxDuration: 0
+    - rid: 4128863279875883117
+      type: {class: ApplyStatusEffectSkillEffect, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_StatusEffect: {fileID: 11400000, guid: 8d74d538ac3b8e34ba6917e4e4893f71, type: 2}
+        m_DurationOverride: -1

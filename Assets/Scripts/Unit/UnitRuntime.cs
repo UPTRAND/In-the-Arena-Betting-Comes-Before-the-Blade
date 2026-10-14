@@ -72,7 +72,7 @@ namespace InTheArena.Unit
         /// <summary>스킬 자체의 사거리와 조건을 먼저 확인한 뒤 기본 공격 또는 이동을 선택합니다.</summary>
         public static UnitIntent Decide(Unit owner, Unit target, float attackRangeRatio)
         {
-            if (owner == null || owner.IsDead || owner.IsStunned)
+            if (owner == null || owner.IsDead || owner.IsStunned || owner.IsAirborne)
             {
                 return new UnitIntent(UnitIntentType.Hold);
             }
@@ -86,6 +86,12 @@ namespace InTheArena.Unit
             if (owner.CanUseSkill(request))
             {
                 return new UnitIntent(UnitIntentType.CastSkill, target);
+            }
+
+            // Support units without basic attacks still evaluate their skills above.
+            if (owner.UnitData != null && !owner.UnitData.BasicAttackEnabled)
+            {
+                return new UnitIntent(UnitIntentType.Hold, target);
             }
 
             if (target == null || target.IsDead || !target.gameObject.activeInHierarchy)
@@ -110,6 +116,7 @@ namespace InTheArena.Unit
 
             if (delta.sqrMagnitude > attackRange * attackRange)
             {
+                if (owner.IsRooted) return new UnitIntent(UnitIntentType.Hold, target);
                 Vector3 destination;
                 if (ranged)
                 {

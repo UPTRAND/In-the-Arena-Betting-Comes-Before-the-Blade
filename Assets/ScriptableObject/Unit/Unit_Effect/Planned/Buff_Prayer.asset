@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 677b38bfd7b34d2caaa5238dd05ef78f, type: 3}
+  m_Name: Buff_Prayer
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.BuffData
+  m_EffectName: "\uC218\uB140\uC758 \uAE30\uB3C4"
+  m_Description: 
+  m_Icon: {fileID: 0}
+  m_Duration: 5
+  m_StackType: 0
+  m_MaxStacks: 1
+  m_Behavior:
+    rid: 4128863279875883143
+  references:
+    version: 2
+    RefIds:
+    - rid: 4128863279875883143
+      type: {class: StatRankStatusBehavior, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_Stat: 1
+        m_Stages: 1

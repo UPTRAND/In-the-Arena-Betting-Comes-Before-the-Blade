@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5077f3daa6aba1498feb5e069894957, type: 3}
+  m_Name: UnitData_Deer
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.UnitData
+  m_UnitName: Deer
+  m_DisplayName: "\uC0AC\uC2B4"
+  m_Description: "\uC232\uC758 \uC218\uD638\uC790"
+  m_AttackType: 0
+  m_BasicAttackData: {fileID: 11400000, guid: 9f957cb3f64cbf540bd2b35849b7e862, type: 2}
+  m_BasicAttackEnabled: 1
+  m_BaseStat:
+    maxHp: 80
+    attackPower: 25
+    defense: 2
+    attackSpeed: 0.6
+    moveSpeed: 1.4
+    attackRange: 1.2
+  m_UnitPrefab: {fileID: 877642690789436707, guid: db5f1d4214ab15644b3c993e7c8cff21, type: 3}
+  m_RedPortrait: {fileID: -897311774, guid: aa6137449e2f0ac459e9978e277ee4b0, type: 3}
+  m_BluePortrait: {fileID: -919324193, guid: 4e6d02a09219a4f4caa069083ec94c13, type: 3}
+  m_SkillDatas:
+  - {fileID: 11400000, guid: b2a82d4c17a399149af91de80b190ce0, type: 2}
+  m_AIData: {fileID: 11400000, guid: 94733aa653a82d34b8283cfb494cdfa2, type: 2}
+  m_StartingStatusEffects: []
+  m_VisualRadius: 0.5

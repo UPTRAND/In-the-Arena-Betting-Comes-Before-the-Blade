@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: Skill_Felling_Lumberjack
   m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.SkillData
   m_SkillName: "\uBC8C\uBAA9"
-  m_Description: "\uB3C4\uB07C\uB97C \uD06C\uAC8C \uD718\uB458\uB7EC \uC801 \uC720\uB2DB\uC5D0\uAC8C
-    \uC2A4\uD0AC \uB370\uBBF8\uC9C0 28\uC758 \uD53C\uD574\uB97C \uC785\uD788\uBA70
-    \uBC29\uC5B4\uB825 4\uB97C \uAC10\uC18C\uC2DC\uD0A8\uB2E4."
+  m_Description: "\uC8FC\uBCC0 \uC801\uC5D0\uAC8C 28 \uD53C\uD574\uB97C \uC8FC\uACE0
+    \uBC29\uC5B4\uB825\uC744 1\uB2E8\uACC4 \uB0AE\uCD98\uB2E4. \uC804\uD22C \uB3D9\uC548
+    \uC720\uC9C0\uB418\uBA70 \uCD5C\uC800 -2\uB2E8\uACC4."
   m_SkillType: 0
   m_Icon: {fileID: 21300000, guid: e87c0824d60adf54da1f6a73f56f1f30, type: 3}
   m_Range: 1.5
@@ -27,6 +27,7 @@ MonoBehaviour:
     rid: 960000000000000003
   m_Effects:
   - rid: 960000000000000004
+  - rid: 4128863279875883145
   m_Behavior:
     rid: -2
   references:
@@ -44,8 +45,12 @@ MonoBehaviour:
       type: {class: FixedDamageSkillEffect, ns: InTheArena.Unit, asm: Assembly-CSharp}
       data:
         m_Damage: 28
-        m_DefenseReduction: 4
+        m_DefenseReduction: 0
         m_ImpactVfxPrefab: {fileID: 1756099476910116836, guid: c695f09848c85fa449050563ff1954f9, type: 3}
         m_ImpactVfxOffset: {x: 0, y: 0, z: 0}
         m_ImpactVfxScale: 2
         m_ImpactVfxDuration: 1
+    - rid: 4128863279875883145
+      type: {class: DefenseRankReductionSkillEffect, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_Stages: -1

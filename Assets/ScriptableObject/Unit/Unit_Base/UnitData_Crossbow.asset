@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5077f3daa6aba1498feb5e069894957, type: 3}
+  m_Name: UnitData_Crossbow
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.UnitData
+  m_UnitName: Crossbow
+  m_DisplayName: "\uC11D\uAD81\uBCD1"
+  m_Description: "\uAC15\uB825\uD55C \uD55C \uBC1C"
+  m_AttackType: 1
+  m_BasicAttackData: {fileID: 11400000, guid: f52739b0d7747364099b4cbda483cec0, type: 2}
+  m_BasicAttackEnabled: 1
+  m_BaseStat:
+    maxHp: 70
+    attackPower: 32
+    defense: 2
+    attackSpeed: 0.4
+    moveSpeed: 0.7
+    attackRange: 4.5
+  m_UnitPrefab: {fileID: 4337237354638490791, guid: 7c5a7de98425c034b84ac62ce50e0a02, type: 3}
+  m_RedPortrait: {fileID: 1438284632, guid: 51d0c805b46610d419dc398396cae3bd, type: 3}
+  m_BluePortrait: {fileID: -480126443, guid: dcbef0b79b012fd47972f6592df01b01, type: 3}
+  m_SkillDatas:
+  - {fileID: 11400000, guid: 6ca8a18c916805248bc963ff9c002053, type: 2}
+  m_AIData: {fileID: 11400000, guid: 94733aa653a82d34b8283cfb494cdfa2, type: 2}
+  m_StartingStatusEffects: []
+  m_VisualRadius: 0.5

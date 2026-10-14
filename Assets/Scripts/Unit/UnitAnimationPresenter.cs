@@ -81,6 +81,22 @@ namespace InTheArena.Unit
 
         public void PlayDeath() => TryCrossFade(DeathState);
 
+        public void PlayRevive()
+        {
+            if (m_Animator == null) return;
+            int state = Animator.StringToHash("Base Layer.Revive");
+            if (m_Animator.HasState(0, state)) m_Animator.CrossFade(state, CrossFadeDuration, 0, 0f);
+            else PlayControlInterrupt();
+        }
+
+        public void PlayControlInterrupt()
+        {
+            if (m_Animator == null) return;
+            SetActualSpeed(0f);
+            int idle = Animator.StringToHash("Base Layer.Idle");
+            if (m_Animator.HasState(0, idle)) m_Animator.CrossFade(idle, CrossFadeDuration, 0, 0f);
+        }
+
         public void PlayHit()
         {
             if (IsProtectedActionPlaying()) return;
@@ -94,6 +110,7 @@ namespace InTheArena.Unit
             AnimatorStateInfo current = m_Animator.GetCurrentAnimatorStateInfo(0);
             if (current.shortNameHash == AttackState || current.shortNameHash == DaggerAttackState ||
                 current.shortNameHash == SkillState ||
+                current.shortNameHash == Animator.StringToHash("Revive") ||
                 current.shortNameHash == ShieldState || current.shortNameHash == DrinkState)
                 return true;
 

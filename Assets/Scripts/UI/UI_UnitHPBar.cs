@@ -26,7 +26,7 @@ namespace InTheArena.UI
         private UnitTarget m_TargetUnit;
         private float m_VisibleTimer;
         private UnityEngine.Camera m_MainCamera;
-        private RectTransform m_RectTransform;
+        [System.NonSerialized] private RectTransform m_RectTransform;
 
         private float m_LastHp = float.NaN;
         private float m_LastMaxHp = float.NaN;

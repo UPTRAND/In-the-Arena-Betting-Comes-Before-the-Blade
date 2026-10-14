@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5077f3daa6aba1498feb5e069894957, type: 3}
+  m_Name: UnitData_Cavalier
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.UnitData
+  m_UnitName: Cavalier
+  m_DisplayName: "\uAE30\uBCD1"
+  m_Description: "\uB2EC\uB9AC\uB294 \uAE30\uC0AC"
+  m_AttackType: 0
+  m_BasicAttackData: {fileID: 11400000, guid: 5e138f4e6dfe2b84492559ebb126e1aa, type: 2}
+  m_BasicAttackEnabled: 1
+  m_BaseStat:
+    maxHp: 110
+    attackPower: 19
+    defense: 6
+    attackSpeed: 0.5
+    moveSpeed: 1.6
+    attackRange: 1.4
+  m_UnitPrefab: {fileID: 5826085688358243788, guid: bc3169cbf5bf32c48911d1d693dc2c7a, type: 3}
+  m_RedPortrait: {fileID: -2141216610, guid: 1ef0a332312736b4baf7e175193c9532, type: 3}
+  m_BluePortrait: {fileID: -2141250464, guid: 70f2c2e19f8c0294da24617a50965302, type: 3}
+  m_SkillDatas:
+  - {fileID: 11400000, guid: 0fd58765f70bbb4458759ba06ff93e95, type: 2}
+  m_AIData: {fileID: 11400000, guid: 94733aa653a82d34b8283cfb494cdfa2, type: 2}
+  m_StartingStatusEffects: []
+  m_VisualRadius: 0.6

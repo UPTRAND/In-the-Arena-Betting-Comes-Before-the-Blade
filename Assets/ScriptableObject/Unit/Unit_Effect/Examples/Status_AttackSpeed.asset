@@ -19,17 +19,12 @@ MonoBehaviour:
   m_StackType: 1
   m_MaxStacks: 1
   m_Behavior:
-    rid: 8871563067095777453
+    rid: 4128863279875883148
   references:
     version: 2
     RefIds:
-    - rid: 8871563067095777453
-      type: {class: StatModifierStatusBehavior, ns: InTheArena.Unit, asm: Assembly-CSharp}
+    - rid: 4128863279875883148
+      type: {class: StatRankStatusBehavior, ns: InTheArena.Unit, asm: Assembly-CSharp}
       data:
-        m_Modifier:
-          maxHp: 0
-          attackPower: 0
-          defense: 0
-          attackSpeed: 0.5
-          moveSpeed: 0
-          attackRange: 0
+        m_Stat: 3
+        m_Stages: 2

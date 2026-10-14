@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Skill_AttackSpeedBuff
   m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.SkillData
   m_SkillName: "\uC18D\uC0AC"
-  m_Description: "3\uCD08 \uB3D9\uC548 \uC790\uC2E0\uC758 \uACF5\uACA9 \uC18D\uB3C4\uAC00
-    100% \uC99D\uAC00\uD55C\uB2E4."
+  m_Description: "3\uCD08 \uB3D9\uC548 \uACF5\uACA9\uC18D\uB3C4\uAC00 2\uB2E8\uACC4
+    \uC0C1\uC2B9\uD55C\uB2E4."
   m_SkillType: 0
   m_Icon: {fileID: 21300000, guid: 9108b31bbab42884498940c41d123acc, type: 3}
   m_Range: 0

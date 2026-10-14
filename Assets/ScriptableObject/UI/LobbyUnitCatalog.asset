@@ -29,3 +29,19 @@ MonoBehaviour:
     - {fileID: 11400000, guid: ef42272937cf4f21a409f9e31eb2f4b2, type: 2}
     - {fileID: 11400000, guid: 4320498f912b402f887667a006515368, type: 2}
     - {fileID: 11400000, guid: d2e7ebb8498f44c4a63d43086583882d, type: 2}
+  - m_DisplayName: "\uC13C\uD2B8\uB7F4 \uC678\uACFD \uB9C8\uC744 \uB4B7\uC0B0 \uC785\uAD6C"
+    m_Units:
+    - {fileID: 11400000, guid: a89a4bc8e6b5bbb49a57a0fa23bedf4e, type: 2}
+    - {fileID: 11400000, guid: bd81783f9df00ca4fb8b0d791a9aa45b, type: 2}
+    - {fileID: 11400000, guid: 275776df94877004e8f114141a90d9f0, type: 2}
+  - m_DisplayName: "\uC232 \uAE38"
+    m_Units:
+    - {fileID: 11400000, guid: c3023c5006ca44940a521e3e00ecb90a, type: 2}
+    - {fileID: 11400000, guid: d0942b8fe8d715c45858eec187c4dd7b, type: 2}
+    - {fileID: 11400000, guid: 5516eb93b57d5d241994b85c0e37d83f, type: 2}
+    - {fileID: 11400000, guid: 7fddcb4b6145859459aa41bc50b3197f, type: 2}
+  - m_DisplayName: "\uC655\uAD81 \uC6D0\uC815\uB300 \uCEA0\uD504"
+    m_Units:
+    - {fileID: 11400000, guid: 822aeef4f5fc23246a464561dc5019c7, type: 2}
+    - {fileID: 11400000, guid: 496f160fbe42d10498ed20c766ab6450, type: 2}
+    - {fileID: 11400000, guid: df21df3c77d6ba042bc021c1b62b1ab8, type: 2}

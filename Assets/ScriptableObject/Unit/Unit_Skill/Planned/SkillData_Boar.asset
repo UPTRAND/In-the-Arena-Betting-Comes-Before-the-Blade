@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fe636cbdb659f14788bf8dc9c390321, type: 3}
+  m_Name: SkillData_Boar
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.SkillData
+  m_SkillName: "\uB4E4\uC774\uBC00\uAE30"
+  m_Description: "\uC801 \uD55C \uBA85\uC5D0\uAC8C \uD53C\uD574 15\uC640 \uB109\uBC31
+    1."
+  m_SkillType: 0
+  m_Icon: {fileID: 926645827, guid: 3803239410b6c664cbb403a14d4c6865, type: 3}
+  m_Range: 1.5
+  m_Cooldown: 3
+  m_CastTime: 0.41666666
+  m_FailureRetryDelay: 0.25
+  m_ExecutionMode: 0
+  m_Targeting:
+    rid: 4128863279875883118
+  m_Effects:
+  - rid: 4128863279875883119
+  - rid: 4128863279875883120
+  m_Behavior:
+    rid: -2
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 4128863279875883118
+      type: {class: SingleUnitSkillTargeting, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_ReacquireOnTargetLost: 0
+        m_Relation: 0
+        m_Priority: 0
+        m_IncludeSelf: 1
+    - rid: 4128863279875883119
+      type: {class: FixedDamageSkillEffect, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_Damage: 15
+        m_DefenseReduction: 0
+        m_ImpactVfxPrefab: {fileID: 0}
+        m_ImpactVfxOffset: {x: 0, y: 0, z: 0}
+        m_ImpactVfxScale: 1
+        m_ImpactVfxDuration: 0
+    - rid: 4128863279875883120
+      type: {class: KnockbackSkillEffect, ns: InTheArena.Unit, asm: Assembly-CSharp}
+      data:
+        m_Distance: 1

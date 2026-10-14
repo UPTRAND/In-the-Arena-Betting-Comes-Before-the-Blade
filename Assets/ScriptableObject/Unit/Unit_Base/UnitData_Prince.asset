@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5077f3daa6aba1498feb5e069894957, type: 3}
+  m_Name: UnitData_Prince
+  m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.UnitData
+  m_UnitName: Prince
+  m_DisplayName: "\uC655\uC790"
+  m_Description: "\uC758\uC9C0\uC758 \uC6A9\uC0AC"
+  m_AttackType: 0
+  m_BasicAttackData: {fileID: 11400000, guid: 3ace0dc01d57af34aa75e25a7f57274a, type: 2}
+  m_BasicAttackEnabled: 1
+  m_BaseStat:
+    maxHp: 100
+    attackPower: 25
+    defense: 4
+    attackSpeed: 0.65
+    moveSpeed: 1.1
+    attackRange: 1.2
+  m_UnitPrefab: {fileID: 8242603823813398704, guid: acbf5305a30ba004cbb761cc94b20c04, type: 3}
+  m_RedPortrait: {fileID: -1833816767, guid: 50f2e81381da1d741ac68502bd4abbe5, type: 3}
+  m_BluePortrait: {fileID: 673167498, guid: b1aee407b01a76d4891cdd12fad41de3, type: 3}
+  m_SkillDatas:
+  - {fileID: 11400000, guid: ebe198a43bfec074693c54a651c01425, type: 2}
+  m_AIData: {fileID: 11400000, guid: 94733aa653a82d34b8283cfb494cdfa2, type: 2}
+  m_StartingStatusEffects: []
+  m_VisualRadius: 0.5

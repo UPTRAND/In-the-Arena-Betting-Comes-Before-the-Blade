@@ -3,69 +3,6 @@ using UnityEngine;
 
 namespace InTheArena.Unit
 {
-    public interface IProjectileImpactResolver
-    {
-        bool ApplyImpact(
-            in ProjectileImpactPayload payload,
-            Unit primaryTarget,
-            Vector3 impactPosition);
-    }
-
-    public readonly struct ProjectileImpactPayload
-    {
-        public readonly UnitHandle Source;
-        public readonly int SourceTeam;
-        public readonly float Damage;
-        public readonly bool IsCritical;
-        public readonly bool IsSkill;
-        public readonly bool IsReaction;
-        public readonly string ActionName;
-        private readonly IProjectileImpactResolver m_Resolver;
-
-        public ProjectileImpactPayload(
-            UnitHandle source,
-            int sourceTeam,
-            float damage,
-            bool isCritical,
-            bool isSkill,
-            bool isReaction,
-            IProjectileImpactResolver resolver)
-            : this(source, sourceTeam, damage, isCritical, isSkill, isReaction, resolver, null)
-        {
-        }
-
-        public ProjectileImpactPayload(
-            UnitHandle source,
-            int sourceTeam,
-            float damage,
-            bool isCritical,
-            bool isSkill,
-            bool isReaction,
-            IProjectileImpactResolver resolver,
-            string actionName)
-        {
-            Source = source;
-            SourceTeam = sourceTeam;
-            Damage = Mathf.Max(0f, damage);
-            IsCritical = isCritical;
-            IsSkill = isSkill;
-            IsReaction = isReaction;
-            ActionName = actionName;
-            m_Resolver = resolver;
-        }
-
-        public bool Apply(Unit primaryTarget, Vector3 impactPosition)
-            => primaryTarget != null && !primaryTarget.IsDead && m_Resolver != null &&
-               m_Resolver.ApplyImpact(in this, primaryTarget, impactPosition);
-    }
-
-    internal enum ProjectileSimulationState
-    {
-        Inactive = 0,
-        Flying = 1,
-        ImpactPresentation = 2
-    }
-
     [DisallowMultipleComponent]
     public sealed class Projectile : MonoBehaviour, IPoolLifecycle
     {
@@ -86,6 +23,24 @@ namespace InTheArena.Unit
 
         private Vector3 m_LogicalPosition;
         private Vector3 m_PreviousPosition;
+        private bool m_IsPiercing;
+        private Vector3 m_PiercingDirection;
+        private float m_PiercingRemaining;
+        private float m_PiercingHalfWidth;
+        private int m_PiercingHitCount;
+        private readonly UnitHandle[] m_PiercingHits = new UnitHandle[UnitSpatialIndex.MaxUnits];
+        private readonly Unit[] m_PiercingCandidates = new Unit[UnitSpatialIndex.MaxUnits];
+
+        internal void ConfigurePiercing(Vector3 direction, float distance, float halfWidth)
+        {
+            direction.y = 0f;
+            m_IsPiercing = true;
+            m_PiercingDirection = direction.normalized;
+            m_PiercingRemaining = Mathf.Max(.1f, distance);
+            m_PiercingHalfWidth = Mathf.Max(.05f, halfWidth);
+            m_PiercingHitCount = 0;
+            ApplyOrientation(m_PiercingDirection);
+        }
 
         private void Awake()
         {
@@ -152,6 +107,8 @@ namespace InTheArena.Unit
         internal bool SimulationFrame(float deltaTime, ProjectileData data)
         {
             m_PreviousPosition = m_LogicalPosition;
+            if (m_IsPiercing && m_State == ProjectileSimulationState.Flying)
+                return SimulatePiercing(deltaTime);
             if (m_State == ProjectileSimulationState.ImpactPresentation)
             {
                 m_ImpactPresentationRemaining -= deltaTime;
@@ -176,6 +133,7 @@ namespace InTheArena.Unit
                 transform.position = destination;
                 m_LogicalPosition = destination;
                 m_PreviousPosition = destination;
+                if (m_Payload.IsMiss) return false;
                 m_Payload.Apply(target, destination);
                 return BeginImpactPresentation(data);
             }
@@ -185,6 +143,43 @@ namespace InTheArena.Unit
             m_LogicalPosition += direction * step;
             ApplyOrientation(direction);
             return true;
+        }
+
+        private bool SimulatePiercing(float deltaTime)
+        {
+            m_RemainingLifetime -= deltaTime;
+            if (m_RemainingLifetime <= 0f) return false;
+            float step = Mathf.Min(m_PiercingRemaining, m_Speed * deltaTime);
+            Vector3 start = m_LogicalPosition;
+            Vector3 end = start + m_PiercingDirection * step;
+            if (!m_Payload.IsMiss)
+            {
+                int count = UnitRegistry.CollectEnemiesInRadius(m_Payload.SourceTeam,
+                    (start + end) * .5f, step * .5f + m_PiercingHalfWidth, m_PiercingCandidates);
+                for (int i = 0; i < count; i++)
+                {
+                    Unit target = m_PiercingCandidates[i];
+                    m_PiercingCandidates[i] = null;
+                    if (target == null || target.IsDead || HasPierced(target)) continue;
+                    Vector3 offset = target.GroundPosition - start;
+                    offset.y = 0;
+                    float along = Mathf.Clamp(Vector3.Dot(offset, m_PiercingDirection), 0, step);
+                    if ((offset - m_PiercingDirection * along).sqrMagnitude > m_PiercingHalfWidth * m_PiercingHalfWidth) continue;
+                    if (m_PiercingHitCount >= m_PiercingHits.Length) continue;
+                    m_PiercingHits[m_PiercingHitCount++] = new UnitHandle(target);
+                    m_Payload.Apply(target, target.HitPosition);
+                }
+            }
+            m_LogicalPosition = end;
+            m_PiercingRemaining -= step;
+            return m_PiercingRemaining > .0001f;
+        }
+
+        private bool HasPierced(Unit target)
+        {
+            for (int i = 0; i < m_PiercingHitCount; i++)
+                if (m_PiercingHits[i].Unit == target) return true;
+            return false;
         }
 
         private bool BeginImpactPresentation(ProjectileData data)
@@ -252,6 +247,10 @@ namespace InTheArena.Unit
 
         public void OnPoolReturn()
         {
+            m_IsPiercing = false;
+            m_PiercingHitCount = 0;
+            System.Array.Clear(m_PiercingHits, 0, m_PiercingHits.Length);
+            System.Array.Clear(m_PiercingCandidates, 0, m_PiercingCandidates.Length);
             m_Target = default;
             m_Payload = default;
             m_Speed = 0f;

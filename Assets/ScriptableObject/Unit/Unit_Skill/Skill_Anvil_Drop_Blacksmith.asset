@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Skill_Anvil_Drop_Blacksmith
   m_EditorClassIdentifier: Assembly-CSharp::InTheArena.Unit.SkillData
   m_SkillName: "\uBAA8\uB8E8 \uB099\uD558"
-  m_Description: "\uC55E\uC5D0 \uBB34\uAC70\uC6B4 \uBAA8\uB8E8\uB97C \uB5A8\uC5B4\uB728\uB824
-    \uC801 \uC720\uB2DB\uC5D0\uAC8C 20\uC758 \uD53C\uD574\uB97C \uC785\uD78C\uB2E4."
+  m_Description: "\uBAA8\uB8E8\uAC00 \uB5A8\uC5B4\uC9C4 \uC704\uCE58\uC758 \uC801\uC5D0\uAC8C
+    20 \uD53C\uD574\uB97C \uC8FC\uACE0 1.5\uCD08 \uB3D9\uC548 \uAE30\uC808\uC2DC\uD0A8\uB2E4."
   m_SkillType: 0
   m_Icon: {fileID: 21300000, guid: e961b742dd4242a4eba69807eb638b30, type: 3}
   m_Range: 2.5
@@ -42,6 +42,7 @@ MonoBehaviour:
     - rid: 960000000000000004
       type: {class: AnvilDropSkillEffect, ns: InTheArena.Unit, asm: Assembly-CSharp}
       data:
+        m_ImpactStatus: {fileID: 11400000, guid: 57020a45b9c362f489dd8d212e046000, type: 2}
         m_AnvilPrefab: {fileID: 389397114616511552, guid: 990f920662bf4302968e7f8bc3d2afd6, type: 3}
         m_Damage: 20
         m_ImpactRadius: 1.25
