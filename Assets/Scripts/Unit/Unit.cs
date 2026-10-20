@@ -684,6 +684,8 @@ namespace InTheArena.Unit
                 m_ForcedMoveRemaining = 0f;
                 ClearDataStatusEffects();
                 m_CurrentHp = Mathf.Max(1f, MaxHp * Mathf.Clamp01(ratio));
+                LogCombatAction(SkillCombatLogUtility.GetSkillLogName(m_RuntimeSkills[i]),
+                    this, m_CurrentHp, "부활 회복 HP");
                 m_ActionController.Reset();
                 m_ActionController.TryBeginAttack(.4f);
                 m_AnimationPresenter?.PlayRevive();
@@ -708,8 +710,14 @@ namespace InTheArena.Unit
 
         public void AdjustTemporaryStatRank(UnitRankStat stat, int delta)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            int previousStage = GetStatRank(stat);
+#endif
             m_StatRanks.AdjustTemporary(stat, delta);
             RecalculateStats();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            LogStatRankChange(stat, previousStage, GetStatRank(stat));
+#endif
         }
 
         public void RemoveStatusEffects(StatusEffectData data)
@@ -941,6 +949,44 @@ namespace InTheArena.Unit
                 this);
         }
 
+        [System.Diagnostics.Conditional("UNITY_EDITOR")]
+        [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        internal void LogCombatEvent(string actionName, Unit target, string details)
+        {
+            string targetLabel = target != null ? target.BuildCombatLogLabel() : "대상 없음";
+            Debug.Log($"{BuildCombatLogLabel()} → {targetLabel} [{actionName}] {details}", this);
+        }
+
+        [System.Diagnostics.Conditional("UNITY_EDITOR")]
+        [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        private void LogStatusEvent(StatusEffectRuntime effect, string operation, Unit caster = null)
+        {
+            Unit source = caster != null ? caster : effect.Caster.Unit;
+            if (source == null) source = this;
+            string duration = effect.IsPermanent ? "영구" : $"잔여 {Mathf.Max(0f, effect.RemainingTime):0.##}초";
+            source.LogCombatEvent(effect.Data.EffectName, this,
+                $"상태효과 {operation} ({duration}, 중첩 {effect.Stacks})");
+        }
+
+        [System.Diagnostics.Conditional("UNITY_EDITOR")]
+        [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        private void LogStatRankChange(UnitRankStat stat, int previous, int current)
+        {
+            if (previous == current) return;
+            string statName = stat switch
+            {
+                UnitRankStat.MaxHp => "최대 체력",
+                UnitRankStat.AttackPower => "공격력",
+                UnitRankStat.Defense => "방어력",
+                UnitRankStat.AttackSpeed => "공격속도",
+                UnitRankStat.MoveSpeed => "이동속도",
+                UnitRankStat.AttackRange => "사거리",
+                UnitRankStat.BasicAttackPower => "기본 공격력",
+                _ => stat.ToString()
+            };
+            LogCombatEvent("스탯 변화", this, $"{statName} {previous:+0;-0;0}단계 → {current:+0;-0;0}단계");
+        }
+
         private string BuildCombatLogLabel()
         {
             string teamName = m_Team == 0 ? "Red" : "Blue";
@@ -1102,6 +1148,7 @@ namespace InTheArena.Unit
                 }
                 existing.Refresh(durationOverride);
                 RefreshControlStates();
+                if (existing.IsActive) LogStatusEvent(existing, "갱신", caster);
                 return existing;
             }
 
@@ -1115,6 +1162,7 @@ namespace InTheArena.Unit
                 return null;
             }
             OnStatusDataApplied?.Invoke(runtime);
+            if (runtime.Owner == this && runtime.IsActive) LogStatusEvent(runtime, "적용");
             return runtime;
         }
 
@@ -1124,6 +1172,7 @@ namespace InTheArena.Unit
             int index = m_ActiveDataEffects.IndexOf(effect);
             if (index < 0) return;
             m_ActiveDataEffects.RemoveAt(index);
+            LogStatusEvent(effect, expired ? "만료" : "제거");
             OnStatusDataRemoved?.Invoke(effect, expired);
             effect.Release(expired);
             StatusEffectRuntimePool.Return(effect);

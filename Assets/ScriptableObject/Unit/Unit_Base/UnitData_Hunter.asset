@@ -17,13 +17,14 @@ MonoBehaviour:
   m_Description: "\uAC70\uB9AC \uC870\uC808\uC758 \uB300\uAC00"
   m_AttackType: 1
   m_BasicAttackData: {fileID: 11400000, guid: 23a6e27208e94e14a30ff242ff628bfc, type: 2}
+  m_BasicAttackEnabled: 1
   m_BaseStat:
     maxHp: 85
-    attackPower: 23
+    attackPower: 15
     defense: 3
-    attackSpeed: 0.45
+    attackSpeed: 0.5
     moveSpeed: 1.1
-    attackRange: 4
+    attackRange: 2.5
   m_UnitPrefab: {fileID: 3164494858236416527, guid: 4209ec22cdb946b0a38d841bf7b37f8c, type: 3}
   m_RedPortrait: {fileID: -833076062, guid: 4df83f9ba715c334788822eb27599356, type: 3}
   m_BluePortrait: {fileID: 1688037339, guid: 454049c095aecec48a813e6ac33370c0, type: 3}

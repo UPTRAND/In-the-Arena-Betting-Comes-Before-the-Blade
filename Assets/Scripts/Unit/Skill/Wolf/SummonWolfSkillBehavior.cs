@@ -33,6 +33,8 @@ namespace InTheArena.Unit
                     owner.GroundPosition + direction.normalized * m_SpawnOffset, true, out Unit summon))
                 return SkillExecutionResult.PoolExhausted;
             BattleSimulation.NotifyUnitSummoned(owner, summon);
+            owner.LogCombatEvent(SkillCombatLogUtility.GetSkillLogName(context.Runtime), summon,
+                $"소환 성공 (HP {summon.CurrentHp:0.##}/{summon.MaxHp:0.##})");
             summon.NotifyBattleStarted();
             return SkillExecutionResult.Success;
         }

@@ -12,6 +12,8 @@ namespace InTheArena.Unit
             context.Amount = 0f;
             context.ShieldAbsorbed += blocked;
             runtime.CommitPassiveSuccess();
+            runtime.Owner.LogCombatEvent(SkillCombatLogUtility.GetSkillLogName(runtime), context.Source.Unit,
+                $"철벽 방어 발동: 피해 {blocked:0.##} 무효화 (남은 쿨다운 {runtime.CurrentCooldown:0.##}초)");
             runtime.Owner.OnShieldAbsorbCallback(blocked);
         }
     }

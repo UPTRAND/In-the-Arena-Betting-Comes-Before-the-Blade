@@ -19,12 +19,12 @@ MonoBehaviour:
   m_BasicAttackData: {fileID: 11400000, guid: 7fbdcd804aa77b046810082cce5ffcef, type: 2}
   m_BasicAttackEnabled: 1
   m_BaseStat:
-    maxHp: 120
-    attackPower: 18
-    defense: 7
-    attackSpeed: 0.4
-    moveSpeed: 0.75
-    attackRange: 1.2
+    maxHp: 100
+    attackPower: 5
+    defense: 15
+    attackSpeed: 0.5
+    moveSpeed: 0.7
+    attackRange: 1.1
   m_UnitPrefab: {fileID: 5267566531185355831, guid: 551e4586a9e4d374abbd438cdebf4607, type: 3}
   m_RedPortrait: {fileID: 519106799, guid: a012da86df3f5a146bfd56a5f178c2f7, type: 3}
   m_BluePortrait: {fileID: 1646512785, guid: 52b24186f4bf4a5499bc5fcae52497e8, type: 3}

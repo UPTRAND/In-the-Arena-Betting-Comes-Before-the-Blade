@@ -17,10 +17,11 @@ MonoBehaviour:
   m_Description: "\uCD95\uBC30\uC758 \uAD70\uC8FC"
   m_AttackType: 0
   m_BasicAttackData: {fileID: 11400000, guid: 91eb948848f2443aa2876b79fd264d29, type: 2}
+  m_BasicAttackEnabled: 1
   m_BaseStat:
-    maxHp: 100
+    maxHp: 97
     attackPower: 11
-    defense: 6
+    defense: 5
     attackSpeed: 0.45
     moveSpeed: 0.75
     attackRange: 1.1

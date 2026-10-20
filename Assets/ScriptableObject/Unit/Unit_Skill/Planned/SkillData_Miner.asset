@@ -44,7 +44,7 @@ MonoBehaviour:
     - rid: 4128863279875883113
       type: {class: FixedDamageSkillEffect, ns: InTheArena.Unit, asm: Assembly-CSharp}
       data:
-        m_Damage: 30
+        m_Damage: 35
         m_DefenseReduction: 0
         m_ImpactVfxPrefab: {fileID: 0}
         m_ImpactVfxOffset: {x: 0, y: 0, z: 0}

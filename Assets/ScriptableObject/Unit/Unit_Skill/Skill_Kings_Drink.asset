@@ -37,7 +37,7 @@ MonoBehaviour:
     - rid: 920000000000000002
       type: {class: HealSkillEffect, ns: InTheArena.Unit, asm: Assembly-CSharp}
       data:
-        m_BaseHeal: 25
+        m_BaseHeal: 20
         m_AttackPowerRatio: 0
         m_MaxHealthRatio: 0
         m_HealVfxPrefab: {fileID: 5879443292268764709, guid: 690be56a7ce75554dbc7a58c528018a0, type: 3}
@@ -46,4 +46,4 @@ MonoBehaviour:
         m_HealVfxDuration: 2
     - rid: 920000000000000003
       type: {class: RequireMissingHealthSkillBehavior, ns: InTheArena.Unit, asm: Assembly-CSharp}
-      data:
+      data: 

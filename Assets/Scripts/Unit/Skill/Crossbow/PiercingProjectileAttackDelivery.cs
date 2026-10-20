@@ -22,6 +22,8 @@ namespace InTheArena.Unit
             direction.y = 0;
             if (direction.sqrMagnitude < .0001f) direction = owner.transform.forward;
             arrow.ConfigurePiercing(direction, owner.CurrentAttackRange + .5f, m_HalfWidth);
+            owner.LogCombatEvent("관통 샷", target,
+                $"관통 투사체 발사 (경로 길이 {owner.CurrentAttackRange + .5f:0.##}, 폭 {m_HalfWidth * 2f:0.##})");
             return true;
         }
         public override void CollectProjectilePrefabs(List<GameObject> output)

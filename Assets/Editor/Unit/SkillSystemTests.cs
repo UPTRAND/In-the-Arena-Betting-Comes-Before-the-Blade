@@ -23,6 +23,159 @@ namespace InTheArena.Editor.Unit
         }
 
         [Test]
+        public void CombatLogs_StatusLifecycleIncludesSourceTargetAndDuration()
+        {
+            UnitType owner = CreateUnit(0);
+            UnitType target = CreateUnit(1);
+            DebuffData data = CreateStatus<DebuffData>(new RootStatusBehavior(), 1.5f);
+
+            List<string> logs = CaptureCombatLogs(() =>
+            {
+                StatusEffectRuntime effect = target.ApplyStatusEffect(data, owner);
+                Assert.That(effect, Is.Not.Null);
+                target.ApplyStatusEffect(data, owner);
+                Assert.That(effect.Tick(1.5f), Is.False);
+                target.RemoveStatusEffect(effect, true);
+            });
+
+            Assert.That(logs.Exists(log => log.Contains("팀 Red") && log.Contains("팀 Blue") &&
+                log.Contains("상태효과 적용 (잔여 1.5초")), Is.True);
+            Assert.That(logs.Exists(log => log.Contains("상태효과 갱신")), Is.True);
+            Assert.That(logs.Exists(log => log.Contains("상태효과 만료")), Is.True);
+            Assert.That(target.IsRooted, Is.False);
+        }
+
+        [Test]
+        public void CombatLogs_CavalierReportsSpeedThenDefenseWithoutRepeating()
+        {
+            UnitType owner = CreateUnit(0);
+            var guardBehavior = new StatRankStatusBehavior();
+            SetField(guardBehavior, "m_Stat", UnitRankStat.Defense);
+            BuffData guard = CreateStatus<BuffData>(guardBehavior, 5f);
+            SetField(guard, "m_EffectName", "돌진 후 방어");
+            var chargeBehavior = new ChargeSpeedStatusBehavior();
+            SetField(chargeBehavior, "m_DefenseBuff", guard);
+            BuffData charge = CreateStatus<BuffData>(chargeBehavior, 5f);
+            SetField(charge, "m_EffectName", "돌진 속도");
+
+            List<string> logs = CaptureCombatLogs(() =>
+            {
+                StatusEffectRuntime speed = owner.ApplyStatusEffect(charge, owner);
+                Assert.That(speed.Tick(5f), Is.False);
+                owner.RemoveStatusEffect(speed, true);
+                StatusEffectRuntime defense = owner.FindActiveEffect(guard);
+                Assert.That(defense, Is.Not.Null);
+                Assert.That(defense.Tick(5f), Is.False);
+                owner.RemoveStatusEffect(defense, true);
+            });
+
+            Assert.That(logs.Exists(log => log.Contains("이동속도 0단계 → +2단계")), Is.True);
+            Assert.That(logs.Exists(log => log.Contains("방어력 0단계 → +1단계")), Is.True);
+            Assert.That(logs.FindAll(log => log.Contains("[돌진 속도] 상태효과 적용")).Count, Is.EqualTo(1));
+            Assert.That(owner.ActiveDataEffects, Is.Empty);
+        }
+
+        [Test]
+        public void CombatLogs_SkillSuccessIsNotReportedForNoEffect()
+        {
+            UnitType owner = CreateUnit(0);
+            SkillData data = CreateSkill(SkillType.Active, new SelfSkillTargeting(),
+                SkillExecutionMode.EffectsOnly, null, 1f, new HealSkillEffect());
+            SkillRuntime runtime = data.CreateRuntime(owner);
+            var targets = new SkillTargetSet();
+            targets.Add(owner);
+
+            List<string> noEffectLogs = CaptureCombatLogs(() =>
+                Assert.That(runtime.Execute(targets), Is.EqualTo(SkillExecutionResult.NoEffect)));
+            Assert.That(noEffectLogs.Exists(log => log.Contains("스킬 실행 성공")), Is.False);
+
+            runtime.Tick(data.FailureRetryDelay);
+            SetField(owner, "m_CurrentHp", 50f);
+            List<string> successLogs = CaptureCombatLogs(() =>
+                Assert.That(runtime.Execute(targets), Is.EqualTo(SkillExecutionResult.Success)));
+            Assert.That(successLogs.Exists(log => log.Contains("[Test] 스킬 실행 성공")), Is.True);
+        }
+
+        [Test]
+        public void CombatLogs_ReviveReportsActualHpOnlyOnce()
+        {
+            UnitType owner = CreateUnit(0);
+            SkillData data = CreateSkill(SkillType.Passive, new SelfSkillTargeting(),
+                SkillExecutionMode.BehaviorOnly, new RetryReviveSkillBehavior(), 0f);
+            SetField(owner.UnitData, "m_SkillDatas", new List<SkillData> { data });
+            owner.Initialize(owner.UnitData, owner.Team);
+
+            List<string> logs = CaptureCombatLogs(() =>
+            {
+                owner.ApplyDamage(1000f);
+                Assert.That(owner.CurrentHp, Is.EqualTo(40f));
+                owner.ApplyDamage(1000f);
+                Assert.That(owner.IsDead, Is.True);
+            });
+
+            Assert.That(logs.FindAll(log => log.Contains("부활 회복 HP")).Count, Is.EqualTo(1));
+            Assert.That(logs.Exists(log => log.Contains("40의 부활 회복 HP")), Is.True);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CombatLogs_KnightShieldReportsOnlyActualBlocks(bool hasAttacker)
+        {
+            UnitType owner = CreateUnit(0);
+            UnitType attacker = hasAttacker ? CreateUnit(1) : null;
+            UnitData knight = AssetDatabase.LoadAssetAtPath<UnitData>(
+                "Assets/ScriptableObject/Unit/Unit_Base/UnitData_Knight.asset");
+            Assert.That(knight, Is.Not.Null);
+            Assert.That(knight.SkillDatas.Count, Is.EqualTo(1));
+            SkillData shield = knight.SkillDatas[0];
+            Assert.That(shield.Behavior, Is.TypeOf<IronDefenseSkillBehavior>());
+            SetField(owner.UnitData, "m_SkillDatas", new List<SkillData> { shield });
+            owner.Initialize(owner.UnitData, owner.Team);
+            SkillRuntime runtime = owner.Skills[0];
+            var damage = new DamageContext
+            {
+                Source = new UnitHandle(attacker),
+                Target = owner,
+                Amount = 25f,
+                IgnoreDefense = true
+            };
+
+            List<string> logs = CaptureCombatLogs(() =>
+            {
+                owner.ApplyDamage(0f, attacker);
+                Assert.That(runtime.CurrentCooldown, Is.Zero);
+                Assert.That(owner.ApplyDamage(in damage), Is.Zero);
+                Assert.That(owner.CurrentHp, Is.EqualTo(100f));
+                Assert.That(runtime.CurrentCooldown, Is.EqualTo(shield.Cooldown));
+
+                Assert.That(owner.ApplyDamage(in damage), Is.EqualTo(25f));
+                runtime.Tick(shield.Cooldown);
+                Assert.That(owner.ApplyDamage(in damage), Is.Zero);
+                Assert.That(owner.CurrentHp, Is.EqualTo(75f));
+            });
+
+            List<string> blocks = logs.FindAll(log => log.Contains("철벽 방어 발동:"));
+            Assert.That(blocks.Count, Is.EqualTo(2));
+            Assert.That(blocks[0], Does.Contain($"[{shield.SkillName}]"));
+            Assert.That(blocks[0], Does.Contain("피해 25 무효화"));
+            Assert.That(blocks[0], Does.Contain("남은 쿨다운"));
+            Assert.That(blocks[0], Does.Contain(hasAttacker ? "팀 Blue" : "대상 없음"));
+        }
+
+        private static List<string> CaptureCombatLogs(System.Action action)
+        {
+            var logs = new List<string>();
+            Application.LogCallback callback = (message, stackTrace, type) =>
+            {
+                if (type == LogType.Log) logs.Add(message);
+            };
+            Application.logMessageReceived += callback;
+            try { action(); }
+            finally { Application.logMessageReceived -= callback; }
+            return logs;
+        }
+
+        [Test]
         public void SkillRuntime_StateIsIsolatedPerUnit()
         {
             UnitType first = CreateUnit(0);

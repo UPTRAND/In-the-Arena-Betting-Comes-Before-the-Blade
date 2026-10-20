@@ -175,6 +175,8 @@ namespace InTheArena.Unit
                 m_CurrentCooldown = Mathf.Max(0f, Data.Cooldown -
                     (m_IsCastPending && Data.Behavior?.CooldownStartsAtCastStart == true ? m_CastElapsed : 0f));
                 m_RetryRemaining = 0f;
+                Owner.LogCombatEvent(SkillCombatLogUtility.GetSkillLogName(this), targets.Count > 0 ? targets[0].Unit : Owner,
+                    $"스킬 실행 성공 (선정 대상 {targets.Count}명, 쿨다운 {m_CurrentCooldown:0.##}초)");
                 return result;
             }
 

@@ -21,6 +21,8 @@ namespace InTheArena.Unit
                 direction.y = 0f;
                 if (direction.sqrMagnitude <= 0.0001f) continue;
                 target.ApplyForcedMovement(target.GroundPosition + direction.normalized * m_Distance);
+                context.Owner.LogCombatEvent(SkillCombatLogUtility.GetSkillLogName(context.Runtime),
+                    target, $"넉백 요청 (거리 {m_Distance:0.##})");
                 applied = true;
             }
             return applied ? SkillExecutionResult.Success : SkillExecutionResult.NoEffect;

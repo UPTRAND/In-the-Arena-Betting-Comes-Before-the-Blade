@@ -106,6 +106,32 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WindowsStoreApps
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites:
@@ -113,10 +139,10 @@ TextureImporter:
       name: "ChatGPT_Image_2026\uB144_8\uC6D4_7\uC77C_\uC624\uC804_06_12_14-removebg-preview_0"
       rect:
         serializedVersion: 2
-        x: 58
-        y: 42
-        width: 200
-        height: 212
+        x: 59
+        y: 46
+        width: 197
+        height: 209
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -125,7 +151,7 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 24bb152963cf1f64b8a0b58ca3c9232c
+      spriteID: 3837d085ea0e24f46ae300d5c5e22a6a
       internalID: 836791550
       vertices: []
       indices: 
@@ -135,10 +161,10 @@ TextureImporter:
       name: "ChatGPT_Image_2026\uB144_8\uC6D4_7\uC77C_\uC624\uC804_06_12_14-removebg-preview_1"
       rect:
         serializedVersion: 2
-        x: 314
-        y: 42
-        width: 205
-        height: 216
+        x: 315
+        y: 46
+        width: 204
+        height: 209
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -147,7 +173,7 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: d6d085805d918a741b302274ebbef185
+      spriteID: d58127c2b1c27b149b3b1a2f3e0a5b30
       internalID: -1492589472
       vertices: []
       indices: 
@@ -157,10 +183,10 @@ TextureImporter:
       name: "ChatGPT_Image_2026\uB144_8\uC6D4_7\uC77C_\uC624\uC804_06_12_14-removebg-preview_2"
       rect:
         serializedVersion: 2
-        x: 582
-        y: 36
-        width: 218
-        height: 226
+        x: 584
+        y: 40
+        width: 216
+        height: 223
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -169,7 +195,7 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 9422f78e819bf8047884b22e8a1549fd
+      spriteID: d79e729b9a4ef43489aabd94963db735
       internalID: 126461900
       vertices: []
       indices: 
