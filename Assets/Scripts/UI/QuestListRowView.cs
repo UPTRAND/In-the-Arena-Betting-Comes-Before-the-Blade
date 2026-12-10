@@ -14,6 +14,7 @@ namespace InTheArena.UI
         [SerializeField] private TMP_Text m_TitleText;
         [SerializeField] private TMP_Text m_ProgressText;
         [SerializeField] private TMP_Text m_StatusText;
+        [SerializeField] private TMP_Text m_RewardText;
 
         private UI_QuestListPopup m_Owner;
         private string m_InstanceId;
@@ -39,23 +40,23 @@ namespace InTheArena.UI
 
             if (m_TitleText != null)
             {
-                string kind = "일일";
-                if (quest.Kind == QuestKind.Emergency)
-                {
-                    kind = "긴급";
-                }
-
-                m_TitleText.text = $"[{kind}] {quest.Title} · {GetTierLabel(quest.Tier)}";
+                m_TitleText.text = $"{quest.Title} · {(int)quest.Tier}등급";
             }
 
             if (m_ProgressText != null)
             {
-                m_ProgressText.text = $"{quest.Progress:N0} / {quest.Target:N0}";
+                m_ProgressText.text = $"진행 {quest.Progress:N0} / {quest.Target:N0}";
             }
 
             if (m_StatusText != null)
             {
                 m_StatusText.text = UI_QuestInfoPopup.GetStatusLabel(quest.Status);
+                m_StatusText.gameObject.SetActive(quest.Status != QuestStatus.Active);
+            }
+
+            if (m_RewardText != null)
+            {
+                m_RewardText.text = $"{quest.RewardGold:N0} G";
             }
         }
 
@@ -68,14 +69,6 @@ namespace InTheArena.UI
             {
                 m_Owner.OpenQuest(m_InstanceId);
             }
-        }
-
-        /// <summary>
-        /// 등급 열거값을 사용자 표시 문자열로 변환합니다.
-        /// </summary>
-        private static string GetTierLabel(QuestTier tier)
-        {
-            return $"{(int)tier}등급";
         }
 
         /// <summary>

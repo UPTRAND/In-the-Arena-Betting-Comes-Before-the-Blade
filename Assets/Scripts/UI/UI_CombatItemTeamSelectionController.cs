@@ -10,10 +10,12 @@ namespace InTheArena.UI
     /// <summary>무승부 베팅에서 실제 효과를 받을 팀만 선택합니다.</summary>
     public sealed class UI_CombatItemTeamSelectionController : MonoBehaviour
     {
-        [SerializeField] private TMP_Text m_Title;
+        [SerializeField] private Image m_ItemIcon;
+        [SerializeField] private TMP_Text m_ItemNameText;
         [SerializeField] private Button m_RedButton;
         [SerializeField] private Button m_BlueButton;
         [SerializeField] private Button m_CancelButton;
+        [SerializeField] private Button m_CloseButton;
         [SerializeField] private Button m_Backdrop;
         private CombatPhase m_CombatPhase;
         private bool m_ButtonsBound;
@@ -22,7 +24,7 @@ namespace InTheArena.UI
         public event Action<Team> TeamConfirmed;
         public event Action SelectionCanceled;
 
-        public bool BeginSelection(ItemType itemType, CombatPhase combatPhase)
+        public bool BeginSelection(ItemType itemType, CombatPhase combatPhase, ItemData itemData = null)
         {
             if (IsSelecting || combatPhase == null ||
                 (itemType != ItemType.Meteor && itemType != ItemType.Mercenary) ||
@@ -31,8 +33,18 @@ namespace InTheArena.UI
 
             m_CombatPhase = combatPhase;
             IsSelecting = true;
-            if (m_Title != null)
-                m_Title.text = itemType == ItemType.Meteor ? "기절시킬 팀" : "용병을 투입할 팀";
+            if (m_ItemIcon != null)
+            {
+                m_ItemIcon.sprite = itemData?.Icon;
+                m_ItemIcon.enabled = m_ItemIcon.sprite != null;
+            }
+
+            if (m_ItemNameText != null)
+            {
+                m_ItemNameText.text = string.IsNullOrWhiteSpace(itemData?.ItemName)
+                    ? (itemType == ItemType.Meteor ? "메테오" : "용병 고용")
+                    : itemData.ItemName;
+            }
             BindButtons();
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
@@ -91,72 +103,21 @@ namespace InTheArena.UI
             if (m_RedButton != null) m_RedButton.onClick.AddListener(() => ChooseTeam(Team.Red));
             if (m_BlueButton != null) m_BlueButton.onClick.AddListener(() => ChooseTeam(Team.Blue));
             if (m_CancelButton != null) m_CancelButton.onClick.AddListener(CancelSelection);
+            if (m_CloseButton != null) m_CloseButton.onClick.AddListener(CancelSelection);
             if (m_Backdrop != null) m_Backdrop.onClick.AddListener(CancelSelection);
             m_ButtonsBound = true;
         }
 
-        public static UI_CombatItemTeamSelectionController Create(Transform parent, TMP_FontAsset font)
+        public static UI_CombatItemTeamSelectionController Create(Transform parent)
         {
-            GameObject root = new GameObject("CombatItemTeamSelection", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster), typeof(Image), typeof(Button));
-            root.SetActive(false);
-            root.transform.SetParent(parent, false);
-            root.layer = parent.gameObject.layer;
-            RectTransform rect = (RectTransform)root.transform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            Canvas canvas = root.GetComponent<Canvas>();
-            canvas.overrideSorting = true;
-            canvas.sortingOrder = 1000;
-            root.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.65f);
+            GameObject prefab = Resources.Load<GameObject>("UI/UI_CombatItemTeamSelection");
+            if (prefab == null)
+            {
+                Debug.LogError("UI_CombatItemTeamSelection 프리팹을 찾을 수 없습니다.");
+                return null;
+            }
 
-            GameObject panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
-            panel.transform.SetParent(root.transform, false);
-            panel.layer = root.layer;
-            SetRect((RectTransform)panel.transform, Vector2.zero, new Vector2(660f, 320f));
-            panel.GetComponent<Image>().color = new Color(0.12f, 0.14f, 0.18f);
-            var controller = root.AddComponent<UI_CombatItemTeamSelectionController>();
-            controller.m_Backdrop = root.GetComponent<Button>();
-            controller.m_Title = CreateText(panel.transform, "Title", "아이템 적용 팀", new Vector2(0f, 100f), new Vector2(610f, 60f), font, 36f);
-            controller.m_RedButton = CreateButton(panel.transform, "Red", "레드", new Vector2(-145f, 0f), new Vector2(240f, 80f), new Color(0.65f, 0.15f, 0.15f), font);
-            controller.m_BlueButton = CreateButton(panel.transform, "Blue", "블루", new Vector2(145f, 0f), new Vector2(240f, 80f), new Color(0.15f, 0.3f, 0.7f), font);
-            controller.m_CancelButton = CreateButton(panel.transform, "Cancel", "취소", new Vector2(0f, -105f), new Vector2(220f, 56f), new Color(0.3f, 0.32f, 0.36f), font);
-            return controller;
-        }
-
-        private static Button CreateButton(Transform parent, string name, string label, Vector2 position, Vector2 size, Color color, TMP_FontAsset font)
-        {
-            GameObject root = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            root.transform.SetParent(parent, false);
-            root.layer = parent.gameObject.layer;
-            SetRect((RectTransform)root.transform, position, size);
-            root.GetComponent<Image>().color = color;
-            Button button = root.GetComponent<Button>();
-            button.targetGraphic = root.GetComponent<Image>();
-            CreateText(root.transform, "Label", label, Vector2.zero, size, font, 30f);
-            return button;
-        }
-
-        private static TMP_Text CreateText(Transform parent, string name, string text, Vector2 position, Vector2 size, TMP_FontAsset font, float fontSize)
-        {
-            GameObject root = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-            root.transform.SetParent(parent, false);
-            root.layer = parent.gameObject.layer;
-            SetRect((RectTransform)root.transform, position, size);
-            TMP_Text label = root.GetComponent<TMP_Text>();
-            label.font = font != null ? font : TMP_Settings.defaultFontAsset;
-            label.text = text;
-            label.fontSize = fontSize;
-            label.alignment = TextAlignmentOptions.Center;
-            label.raycastTarget = false;
-            return label;
-        }
-
-        private static void SetRect(RectTransform rect, Vector2 position, Vector2 size)
-        {
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
+            return Instantiate(prefab, parent, false).GetComponent<UI_CombatItemTeamSelectionController>();
         }
     }
 }

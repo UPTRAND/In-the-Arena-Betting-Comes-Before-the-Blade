@@ -720,8 +720,10 @@ public sealed class ItemPurchaseUseStateTests
 
         Transform buyTransform = prefab.transform.Find("PopupPanel/InnerPanel/Btn_Buy");
         Assert.That(buyTransform, Is.Not.Null);
-        Assert.That(prefab.transform.Find("PopupPanel/InnerPanel/Btn_Cancel"), Is.Null);
-        Assert.That(prefab.transform.Find("PopupPanel/InnerPanel/Btn_Cancel/CancelLabel"), Is.Null);
+        Assert.That(GetField<UnityEngine.UI.Button>(controller, "m_CancelButton"), Is.Not.Null);
+        Assert.That(GetField<UnityEngine.UI.Button>(controller, "m_CloseButton"), Is.Not.Null);
+        Assert.That(GetField<UnityEngine.UI.Image>(controller, "m_ItemIcon"), Is.Not.Null);
+        Assert.That(GetField<TMPro.TMP_Text>(controller, "m_ItemNameText"), Is.Not.Null);
 
         Assert.That(GetField<UnityEngine.UI.Button>(controller, "m_BuyButton"),
             Is.SameAs(buyTransform.GetComponent<UnityEngine.UI.Button>()));
@@ -753,6 +755,30 @@ public sealed class ItemPurchaseUseStateTests
 
             controller.ShowAsync(null, 100, CancellationToken.None);
             Assert.That(controller.LastDecision, Is.EqualTo(ItemPurchaseDecision.Confirmed));
+        }
+        finally
+        {
+            DestroyPopupRuntime(uiManagerObject, rootObject, instance);
+            Object.DestroyImmediate(itemData);
+        }
+    }
+
+    [TestCase("m_CancelButton")]
+    [TestCase("m_CloseButton")]
+    public void PopupController_CancelButtonsCompleteWithoutConfirming(string buttonField)
+    {
+        ItemData itemData = CreateItemData();
+        CreatePopupRuntime(out GameObject uiManagerObject, out GameObject rootObject, out GameObject instance);
+
+        try
+        {
+            UI_ItemPurchasePopupController controller = instance.GetComponent<UI_ItemPurchasePopupController>();
+            controller.ShowAsync(itemData, itemData.PriceGold - 1, CancellationToken.None);
+
+            UnityEngine.UI.Button buy = GetField<UnityEngine.UI.Button>(controller, "m_BuyButton");
+            Assert.That(buy.interactable, Is.False);
+            GetField<UnityEngine.UI.Button>(controller, buttonField).onClick.Invoke();
+            Assert.That(controller.LastDecision, Is.EqualTo(ItemPurchaseDecision.Cancelled));
         }
         finally
         {

@@ -15,6 +15,7 @@ namespace InTheArena.UI
         [SerializeField] private TMP_Text m_TitleText;
         [SerializeField] private TMP_Text m_BodyText;
         [SerializeField] private TMP_Text m_RewardText;
+        [SerializeField] private Image m_GoldIcon;
         [SerializeField] private TMP_Text m_ClaimButtonText;
         [SerializeField] private Button m_ClaimButton;
 
@@ -48,11 +49,20 @@ namespace InTheArena.UI
             if (m_BodyText != null)
             {
                 m_BodyText.text = mail.Body;
+                m_BodyText.gameObject.SetActive(!string.IsNullOrWhiteSpace(mail.Body));
             }
 
             if (m_RewardText != null)
             {
                 m_RewardText.text = BuildRewardText(mail);
+            }
+
+            if (m_GoldIcon != null && m_RewardText != null)
+            {
+                bool showsGoldIcon = mail.Rewards.Count == 1 &&
+                    (MailRewardKind)mail.Rewards[0].kind == MailRewardKind.Gold;
+                m_GoldIcon.gameObject.SetActive(showsGoldIcon);
+                m_RewardText.margin = new Vector4(showsGoldIcon ? 39f : 0f, 0f, 0f, 0f);
             }
 
             if (m_ClaimButton != null)
@@ -101,7 +111,7 @@ namespace InTheArena.UI
                 MailRewardKind kind = (MailRewardKind)reward.kind;
                 if (kind == MailRewardKind.Gold)
                 {
-                    builder.Append($"골드 {reward.amount:N0}");
+                    builder.Append($"영구 골드 {reward.amount:N0}");
                 }
                 else if (kind == MailRewardKind.EntranceTicket)
                 {

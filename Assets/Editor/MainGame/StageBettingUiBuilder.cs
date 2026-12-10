@@ -40,13 +40,15 @@ namespace InTheArena.MainGame.Editor
                     if (hud != null)
                     {
                         var serialized = new SerializedObject(hud);
-                        TMP_FontAsset font = serialized.FindProperty("m_DuplicateItemFeedbackFont").objectReferenceValue as TMP_FontAsset;
                         var picker = root.GetComponentInChildren<UI_CombatItemTeamSelectionController>(true) ??
-                            UI_CombatItemTeamSelectionController.Create(root.transform, font);
-                        foreach (Transform child in picker.GetComponentsInChildren<Transform>(true))
-                            child.gameObject.layer = root.layer;
-                        serialized.FindProperty("m_CombatItemTeamSelectionController").objectReferenceValue = picker;
-                        serialized.ApplyModifiedPropertiesWithoutUndo();
+                            UI_CombatItemTeamSelectionController.Create(root.transform);
+                        if (picker != null)
+                        {
+                            foreach (Transform child in picker.GetComponentsInChildren<Transform>(true))
+                                child.gameObject.layer = root.layer;
+                            serialized.FindProperty("m_CombatItemTeamSelectionController").objectReferenceValue = picker;
+                            serialized.ApplyModifiedPropertiesWithoutUndo();
+                        }
                     }
                     PrefabUtility.SaveAsPrefabAsset(root, path);
                 }

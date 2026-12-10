@@ -13,7 +13,9 @@ namespace InTheArena.UI
     {
         [SerializeField] private RectTransform m_ContentRoot;
         [SerializeField] private QuestListRowView m_RowPrefab;
-        [SerializeField] private TMP_Text m_EmptyText;
+        [SerializeField] private RectTransform m_EmergencyHeader;
+        [SerializeField] private TMP_Text m_DailyEmptyText;
+        [SerializeField] private TMP_Text m_EmergencyEmptyText;
         [SerializeField] private TMP_Text m_UnassignedText;
         [SerializeField] private Button m_CloseButton;
 
@@ -46,49 +48,51 @@ namespace InTheArena.UI
         public void Rebuild()
         {
             ClearRows();
-            List<QuestView> quests = new List<QuestView>();
             IReadOnlyList<QuestView> daily = EventManager.Instance?.Quests?.GetDailyQuests();
-            if (daily != null)
+            QuestView emergency = EventManager.Instance?.Quests?.GetEmergencyQuest();
+            int dailyCount = daily?.Count ?? 0;
+            int unassignedCount = 0;
+            for (int i = 0; i < dailyCount; i++)
             {
-                for (int i = 0; i < daily.Count; i++)
-                {
-                    quests.Add(daily[i]);
-                }
+                QuestView quest = daily[i];
+                QuestListRowView row = AddRow(quest);
+                row.transform.SetSiblingIndex(m_EmergencyHeader.GetSiblingIndex());
+                if (IsUnassigned(quest))
+                    unassignedCount++;
             }
 
-            QuestView emergency = EventManager.Instance?.Quests?.GetEmergencyQuest();
             if (emergency != null)
             {
-                quests.Add(emergency);
-            }
-
-            int unassignedCount = 0;
-            for (int i = 0; i < quests.Count; i++)
-            {
-                QuestView quest = quests[i];
-                if (string.IsNullOrWhiteSpace(quest.AssignedNpcId)
-                    && quest.Status != QuestStatus.Delivered
-                    && quest.Status != QuestStatus.Failed
-                    && quest.Status != QuestStatus.Expired)
-                {
+                AddRow(emergency);
+                if (IsUnassigned(emergency))
                     unassignedCount++;
-                }
-
-                QuestListRowView row = Instantiate(m_RowPrefab, m_ContentRoot);
-                row.gameObject.SetActive(true);
-                row.Bind(this, quest);
-                m_Rows.Add(row);
             }
 
-            if (m_EmptyText != null)
-            {
-                m_EmptyText.gameObject.SetActive(quests.Count == 0);
-            }
+            m_DailyEmptyText.gameObject.SetActive(dailyCount == 0);
+            m_EmergencyEmptyText.gameObject.SetActive(emergency == null);
 
             if (m_UnassignedText != null)
             {
-                m_UnassignedText.text = $"담당 NPC 없음: {unassignedCount}";
+                m_UnassignedText.text = $"담당 NPC 없음 {unassignedCount:N0}";
+                m_UnassignedText.gameObject.SetActive(unassignedCount > 0);
             }
+        }
+
+        private QuestListRowView AddRow(QuestView quest)
+        {
+            QuestListRowView row = Instantiate(m_RowPrefab, m_ContentRoot);
+            row.Bind(this, quest);
+            row.gameObject.SetActive(true);
+            m_Rows.Add(row);
+            return row;
+        }
+
+        private static bool IsUnassigned(QuestView quest)
+        {
+            return string.IsNullOrWhiteSpace(quest.AssignedNpcId) &&
+                quest.Status != QuestStatus.Delivered &&
+                quest.Status != QuestStatus.Failed &&
+                quest.Status != QuestStatus.Expired;
         }
 
         /// <summary>
@@ -111,6 +115,7 @@ namespace InTheArena.UI
             {
                 if (m_Rows[i] != null)
                 {
+                    m_Rows[i].gameObject.SetActive(false);
                     Destroy(m_Rows[i].gameObject);
                 }
             }

@@ -12,9 +12,11 @@ namespace InTheArena.UI
     public sealed class UI_MailboxPopup : UI_Base
     {
         [SerializeField] private RectTransform m_ContentRoot;
+        [SerializeField] private LayoutElement m_ScrollLayout;
         [SerializeField] private MailListRowView m_RowPrefab;
         [SerializeField] private TMP_Text m_EmptyText;
         [SerializeField] private TMP_Text m_PendingText;
+        [SerializeField] private TMP_Text m_ClaimStatusText;
         [SerializeField] private Button m_RetryPendingButton;
         [SerializeField] private Button m_CloseButton;
 
@@ -51,6 +53,11 @@ namespace InTheArena.UI
         /// </summary>
         public void Rebuild()
         {
+            Rebuild(null);
+        }
+
+        private void Rebuild(string claimMessage)
+        {
             ClearRows();
             IReadOnlyList<MailView> mails = null;
             if (EventManager.Instance != null && EventManager.Instance.Mailbox != null)
@@ -85,12 +92,25 @@ namespace InTheArena.UI
 
             if (m_PendingText != null)
             {
-                m_PendingText.text = $"미발송 완료 보상: {pendingCount}";
+                m_PendingText.text = pendingCount.ToString("N0");
             }
 
             if (m_RetryPendingButton != null)
             {
-                m_RetryPendingButton.interactable = pendingCount > 0;
+                m_RetryPendingButton.gameObject.SetActive(pendingCount > 0);
+            }
+
+            if (m_ClaimStatusText != null)
+            {
+                m_ClaimStatusText.text = claimMessage;
+                m_ClaimStatusText.gameObject.SetActive(!string.IsNullOrEmpty(claimMessage));
+            }
+
+            if (m_ScrollLayout != null)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(m_ContentRoot);
+                m_ScrollLayout.preferredHeight = Mathf.Clamp(
+                    LayoutUtility.GetPreferredHeight(m_ContentRoot), 98f, 620f);
             }
         }
 
@@ -105,11 +125,13 @@ namespace InTheArena.UI
             }
 
             MailClaimResult result = EventManager.Instance.Mailbox.TryClaim(mailId);
-            if (result != MailClaimResult.Claimed && m_PendingText != null)
+            string claimMessage = result switch
             {
-                m_PendingText.text = $"수령 실패: {result}";
-            }
-            Rebuild();
+                MailClaimResult.Claimed or MailClaimResult.AlreadyClaimed => null,
+                MailClaimResult.SaveFailed => "저장에 실패했습니다. 다시 수령해주세요.",
+                _ => "보상을 수령할 수 없습니다."
+            };
+            Rebuild(claimMessage);
         }
 
         /// <summary>
@@ -145,6 +167,7 @@ namespace InTheArena.UI
             {
                 if (m_Rows[i] != null)
                 {
+                    m_Rows[i].gameObject.SetActive(false);
                     Destroy(m_Rows[i].gameObject);
                 }
             }

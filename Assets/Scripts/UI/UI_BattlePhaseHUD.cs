@@ -301,7 +301,7 @@ namespace InTheArena.UI
             }
 
             if (m_CombatItemTeamSelectionController == null ||
-                !m_CombatItemTeamSelectionController.BeginSelection(itemData.ItemType, m_CombatPhase))
+                !m_CombatItemTeamSelectionController.BeginSelection(itemData.ItemType, m_CombatPhase, itemData))
             {
                 coordinator.CancelActiveRequest();
                 RefreshItemButtons();
@@ -860,9 +860,11 @@ namespace InTheArena.UI
         {
             m_CombatItemTeamSelectionController ??=
                 GetComponentInChildren<UI_CombatItemTeamSelectionController>(true);
-            m_CombatItemTeamSelectionController ??=
-                UI_CombatItemTeamSelectionController.Create(transform,
-                    m_DuplicateItemFeedbackFont ?? m_BattleTimerText?.font);
+            m_CombatItemTeamSelectionController ??= UI_CombatItemTeamSelectionController.Create(transform);
+            if (m_CombatItemTeamSelectionController == null)
+            {
+                return;
+            }
             m_CombatItemTeamSelectionController.TeamConfirmed -= OnTeamConfirmed;
             m_CombatItemTeamSelectionController.SelectionCanceled -= OnTeamSelectionCanceled;
             m_CombatItemTeamSelectionController.TeamConfirmed += OnTeamConfirmed;

@@ -12,6 +12,10 @@ namespace InTheArena.UI
     public sealed class UI_ItemPurchasePopupController : UI_Base, IItemPurchaseConfirmationView, IPointerClickHandler
     {
         [SerializeField] private Button m_BuyButton;
+        [SerializeField] private Button m_CancelButton;
+        [SerializeField] private Button m_CloseButton;
+        [SerializeField] private Image m_ItemIcon;
+        [SerializeField] private TMP_Text m_ItemNameText;
         [SerializeField] private TMP_Text m_ItemInfoText;
         [SerializeField] private TMP_Text m_SecondaryInfoText;
         [SerializeField] private TMP_Text m_GoldText;
@@ -19,7 +23,6 @@ namespace InTheArena.UI
         [SerializeField] private RectTransform m_PopupPanel;
 
         private AwaitableCompletionSource m_CompletionSource;
-        private Button m_PopupPanelButton;
         private ItemData m_ActiveItem;
         private ItemConfirmationMode m_Mode;
         private int m_CurrentGold;
@@ -133,10 +136,10 @@ namespace InTheArena.UI
             Complete(ItemPurchaseDecision.Confirmed);
         }
 
-        private void OnPopupPanelClicked()
+        private void OnCancelClicked()
         {
             SoundManager.Instance?.PlaySfx(SfxIds.ButtonNegative);
-            Complete(ItemPurchaseDecision.Cancelled);
+            Cancel();
         }
 
         private void Complete(ItemPurchaseDecision decision)
@@ -157,20 +160,18 @@ namespace InTheArena.UI
             m_BuyButton ??= FindButton("Btn_Buy");
 
             Transform innerPanel = transform.Find("PopupPanel/InnerPanel");
+            m_ItemIcon ??= innerPanel?.Find("ItemIcon")?.GetComponent<Image>();
+            m_ItemNameText ??= innerPanel?.Find("ItemName")?.GetComponent<TMP_Text>();
             m_ItemInfoText ??= innerPanel?.Find("Text_Info1")?.GetComponent<TMP_Text>();
             m_SecondaryInfoText ??= innerPanel?.Find("Text_Info2")?.GetComponent<TMP_Text>();
             m_GoldText ??= innerPanel?.Find("Gold_Box/Gold_text")?.GetComponent<TMP_Text>();
-            m_PriceText ??= innerPanel?.Find("Text")?.GetComponent<TMP_Text>()
+            m_PriceText ??= innerPanel?.Find("Btn_Buy/PriceLabel")?.GetComponent<TMP_Text>()
+                ?? innerPanel?.Find("Text")?.GetComponent<TMP_Text>()
                 ?? innerPanel?.Find("Btn_Buy/InnerButton/Text")?.GetComponent<TMP_Text>();
             m_PopupPanel ??= transform.Find("PopupPanel") as RectTransform;
 
-            if (m_PopupPanel != null && m_PopupPanelButton == null)
-            {
-                m_PopupPanelButton = m_PopupPanel.GetComponent<Button>() ??
-                    m_PopupPanel.gameObject.AddComponent<Button>();
-                m_PopupPanelButton.targetGraphic = m_PopupPanel.GetComponent<Graphic>();
-                m_PopupPanelButton.transition = Selectable.Transition.None;
-            }
+            m_CancelButton ??= FindButton("Btn_Cancel");
+            m_CloseButton ??= FindButton("Btn_Close");
         }
 
         private void RegisterListeners()
@@ -185,10 +186,8 @@ namespace InTheArena.UI
                 m_BuyButton.onClick.AddListener(OnBuyClicked);
             }
 
-            if (m_PopupPanelButton != null)
-            {
-                m_PopupPanelButton.onClick.AddListener(OnPopupPanelClicked);
-            }
+            m_CancelButton?.onClick.AddListener(OnCancelClicked);
+            m_CloseButton?.onClick.AddListener(OnCancelClicked);
 
             m_ListenersRegistered = true;
         }
@@ -210,35 +209,48 @@ namespace InTheArena.UI
             m_CurrentGold = Mathf.Max(0, currentGold);
             m_OwnedCount = Mathf.Max(0, ownedCount);
 
-            if (m_ItemInfoText != null)
+            if (m_ItemIcon != null)
             {
-                m_ItemInfoText.text = mode == ItemConfirmationMode.Purchase
-                    ? "아이템이 부족합니다."
-                    : string.IsNullOrEmpty(itemData.ItemName) ? "아이템" : itemData.ItemName;
+                m_ItemIcon.sprite = itemData.Icon;
+                m_ItemIcon.enabled = itemData.Icon != null;
             }
 
+            if (m_ItemNameText != null)
+            {
+                m_ItemNameText.text = string.IsNullOrWhiteSpace(itemData.ItemName) ? "아이템" : itemData.ItemName;
+            }
+
+            if (m_ItemInfoText != null)
+            {
+                m_ItemInfoText.text = itemData.Description;
+            }
+
+            bool canAfford = m_CurrentGold >= itemData.PriceGold;
             if (m_SecondaryInfoText != null)
             {
                 m_SecondaryInfoText.text = mode == ItemConfirmationMode.Purchase
-                    ? "구매하시겠습니까?"
-                    : $"사용하시겠습니까? (보유 x{m_OwnedCount})";
+                    ? "아이템이 부족합니다. 구매하시겠습니까?"
+                    : $"사용하시겠습니까? (보유 {m_OwnedCount:N0}개)";
             }
 
             if (m_GoldText != null)
             {
-                m_GoldText.text = $"{m_CurrentGold} G";
-                m_GoldText.gameObject.SetActive(mode == ItemConfirmationMode.Purchase);
+                m_GoldText.text = $"{m_CurrentGold:N0} G";
             }
 
             if (m_PriceText != null)
             {
                 m_PriceText.text = mode == ItemConfirmationMode.Purchase
-                    ? $"{itemData.PriceGold} G"
+                    ? $"{itemData.PriceGold:N0} G 구매"
                     : "사용";
             }
 
-            if (mode == ItemConfirmationMode.Purchase &&
-                m_CurrentGold < itemData.PriceGold)
+            if (m_BuyButton != null)
+            {
+                m_BuyButton.interactable = mode != ItemConfirmationMode.Purchase || canAfford;
+            }
+
+            if (mode == ItemConfirmationMode.Purchase && !canAfford)
             {
                 ShowInsufficientGold();
             }
@@ -246,17 +258,10 @@ namespace InTheArena.UI
 
         private void ShowInsufficientGold()
         {
-            if (m_ItemInfoText != null)
-            {
-                m_ItemInfoText.text = "골드가 부족합니다.";
-            }
-
             if (m_SecondaryInfoText != null)
             {
                 int shortage = m_ActiveItem == null ? 0 : Mathf.Max(0, m_ActiveItem.PriceGold - m_CurrentGold);
-                m_SecondaryInfoText.text = shortage > 0
-                    ? $"{shortage} G가 더 필요합니다."
-                    : "구매할 수 없습니다.";
+                m_SecondaryInfoText.text = $"골드가 부족합니다. {shortage:N0} G가 더 필요합니다.";
             }
         }
 
@@ -277,8 +282,7 @@ namespace InTheArena.UI
 
             if (!isInsidePopup)
             {
-                SoundManager.Instance?.PlaySfx(SfxIds.ButtonNegative);
-                Complete(ItemPurchaseDecision.Cancelled);
+                OnCancelClicked();
             }
         }
 
@@ -294,9 +298,10 @@ namespace InTheArena.UI
                 m_BuyButton.onClick.RemoveListener(OnBuyClicked);
             }
 
-            if (m_ListenersRegistered && m_PopupPanelButton != null)
+            if (m_ListenersRegistered)
             {
-                m_PopupPanelButton.onClick.RemoveListener(OnPopupPanelClicked);
+                m_CancelButton?.onClick.RemoveListener(OnCancelClicked);
+                m_CloseButton?.onClick.RemoveListener(OnCancelClicked);
             }
 
             Complete(ItemPurchaseDecision.Cancelled);

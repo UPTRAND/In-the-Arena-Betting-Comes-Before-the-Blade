@@ -18,7 +18,6 @@ namespace InTheArena.UI
         [SerializeField] private TMP_Text m_RewardText;
         [SerializeField] private TMP_Text m_RemainingText;
         [SerializeField] private TMP_Text m_StatusText;
-        [SerializeField] private TMP_Text m_ConfirmButtonText;
         [SerializeField] private Button m_ConfirmButton;
         [SerializeField] private Button m_CloseButton;
 
@@ -128,17 +127,19 @@ namespace InTheArena.UI
 
             if (m_ProgressText != null)
             {
-                m_ProgressText.text = $"진행 {quest.Progress:N0} / {quest.Target:N0}";
+                m_ProgressText.text = $"{quest.Progress:N0} / {quest.Target:N0}";
             }
 
             if (m_RewardText != null)
             {
-                m_RewardText.text = $"보상: 영구 골드 {quest.RewardGold:N0}";
+                m_RewardText.text = $"영구 골드 {quest.RewardGold:N0}";
             }
 
+            bool canConfirm = quest.Status == QuestStatus.ReadyToConfirm;
             if (m_StatusText != null)
             {
                 m_StatusText.text = GetStatusLabel(quest.Status);
+                m_StatusText.color = canConfirm ? new Color32(117, 219, 111, 255) : Color.white;
             }
 
             if (m_RemainingText != null)
@@ -146,22 +147,9 @@ namespace InTheArena.UI
                 m_RemainingText.text = BuildRemainingLabel(quest);
             }
 
-            bool canConfirm = quest.Status == QuestStatus.ReadyToConfirm;
             if (m_ConfirmButton != null)
             {
                 m_ConfirmButton.interactable = canConfirm;
-            }
-
-            if (m_ConfirmButtonText != null)
-            {
-                if (canConfirm)
-                {
-                    m_ConfirmButtonText.text = "완료 확인";
-                }
-                else
-                {
-                    m_ConfirmButtonText.text = GetStatusLabel(quest.Status);
-                }
             }
         }
 
