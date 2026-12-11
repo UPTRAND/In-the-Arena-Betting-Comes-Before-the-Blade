@@ -121,7 +121,8 @@ namespace InTheArena.UI
         {
             if (practice)
             {
-                return "무료 연습 경기\n<size=56%>입장권 0장</size>";
+                // 버튼 장식 테두리 안쪽 폭에 여덟 글자가 들어가도록 첫 줄을 줄입니다.
+                return "<size=76%>무료 연습 경기</size>\n<size=56%>입장권 0장</size>";
             }
 
             string cost = hasActiveFreePass ? "자유 이용권 적용" : "입장권 1장";

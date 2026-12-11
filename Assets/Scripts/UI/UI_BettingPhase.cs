@@ -33,6 +33,10 @@ namespace InTheArena.UI
         [Tooltip("지폐로 판돈을 올리고 내리는 입력 뷰입니다. 비어 있으면 자식에서 찾습니다.")]
         [SerializeField] private UI_BillWager m_BillWager;
 
+        [Header("Practice")]
+        [Tooltip("무료 연습판에서 한 줄씩 띄우는 안내 띠입니다. 비어 있으면 자식에서 찾습니다.")]
+        [SerializeField] private UI_PracticeGuide m_PracticeGuide;
+
         private BettingPhase m_BettingPhase;
         private RoundContext m_RoundContext;
         private StagePlayerState m_PlayerState;
@@ -56,6 +60,20 @@ namespace InTheArena.UI
                 }
 
                 return m_BillWager;
+            }
+        }
+
+        /// <summary>무료 연습판의 한 줄 안내 띠입니다. 설치되지 않은 화면에서는 null입니다.</summary>
+        public UI_PracticeGuide PracticeGuide
+        {
+            get
+            {
+                if (m_PracticeGuide == null)
+                {
+                    m_PracticeGuide = GetComponentInChildren<UI_PracticeGuide>(true);
+                }
+
+                return m_PracticeGuide;
             }
         }
 

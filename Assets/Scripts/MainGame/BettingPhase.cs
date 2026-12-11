@@ -120,12 +120,19 @@ namespace InTheArena.MainGame
         private bool m_SliderTouched;
         private EventTrigger.Entry m_SliderPointerDownEntry;
         private UI_BillWager m_BillWager;
+        private PracticeBettingGuide m_PracticeGuide;
+        private UI_PracticeGuide m_PracticeGuideView;
+        private bool m_PracticeGuideRunning;
+        private Tween m_TeamPickAttentionTween;
+        private Graphic m_TeamPickAttentionGraphic;
+        private Color m_TeamPickAttentionGraphicColor;
         private Graphic m_ConfirmAttentionGraphic;
         private Color m_ConfirmAttentionGraphicColor;
         private bool m_HasConfirmAttentionGraphicColor;
 
         private static readonly Color AgreeTextColor = Color.black;
         private static readonly Color AgreeWarningColor = new Color(0.783f, 0.084f, 0.070f, 1f);
+        private static readonly Color TeamPickAttentionColor = new Color(0.95f, 0.72f, 0.18f, 1f);
         private AwaitableCompletionSource m_PhaseCompletionSource;
         private RoundBetTicket m_DraftTicket;
         private bool m_StageIntroPending;
@@ -179,6 +186,10 @@ namespace InTheArena.MainGame
         public bool CanEditWager => Context != null && m_DraftTicket != null &&
             !IsPhaseCompleted && !m_DraftTicket.IsPlaced;
 
+        /// <summary>무료 연습판에서 지금 띄우는 안내 단계입니다. 실전에서는 항상 None입니다.</summary>
+        public PracticeGuideStep CurrentPracticeGuideStep =>
+            m_PracticeGuide != null ? m_PracticeGuide.CurrentStep : PracticeGuideStep.None;
+
         /// <summary>지폐 한 장을 더 올릴 수 있는지 여부입니다. 한도는 확정 검증과 같은 보유액 기준입니다.</summary>
         public bool CanAddWagerBill => CanEditWager &&
             BettingRules.CanAddWagerStep(Context.CurrentCall, m_DraftTicket.WagerCall);
@@ -196,6 +207,7 @@ namespace InTheArena.MainGame
             if (!CanAddWagerBill) return false;
             m_DraftTicket.SetWager(m_DraftTicket.WagerCall + WagerStepCall);
             RefreshWagerInputs();
+            NotifyPracticeWagerAdjusted();
             return true;
         }
 
@@ -205,6 +217,7 @@ namespace InTheArena.MainGame
             if (!CanRemoveWagerBill) return false;
             m_DraftTicket.SetWager(m_DraftTicket.WagerCall - WagerStepCall);
             RefreshWagerInputs();
+            NotifyPracticeWagerAdjusted();
             return true;
         }
 
@@ -318,7 +331,16 @@ namespace InTheArena.MainGame
             }
 
             m_PhaseCompletionSource = new AwaitableCompletionSource();
-            StartSliderAttention();
+            if (m_PracticeGuide != null)
+            {
+                // 연습판에서는 안내 단계에 맞춰 강조할 곳을 옮기므로 지갑을 처음부터 흔들지 않습니다.
+                m_PracticeGuideRunning = true;
+                RefreshPracticeGuide();
+            }
+            else
+            {
+                StartSliderAttention();
+            }
             using (token.Register(() => m_PhaseCompletionSource?.TrySetResult()))
             {
                 await m_PhaseCompletionSource.Awaitable;
@@ -333,6 +355,14 @@ namespace InTheArena.MainGame
             PrewarmConfirmedPools(Context.TeamAUnitDatas, Context.TeamBUnitDatas);
             m_DraftTicket = new RoundBetTicket();
             m_DraftTicket.SetWager(WagerStepCall);
+            ResetPracticeGuide();
+        }
+
+        /// <summary>한 줄 안내는 무료 연습판에서만 띄웁니다. 배팅 화면을 준비할 때마다 첫 단계부터 다시 시작합니다.</summary>
+        private void ResetPracticeGuide()
+        {
+            m_PracticeGuide = Context != null && Context.IsPractice ? new PracticeBettingGuide() : null;
+            m_PracticeGuideRunning = false;
         }
 
         private static void PrewarmConfirmedPools(List<UnitData> red, List<UnitData> blue)
@@ -437,6 +467,7 @@ namespace InTheArena.MainGame
             UpdateSurvivingSlotAvailability();
             RefreshUnitSlotTexts();
             RefreshBetSummary();
+            RefreshPracticeGuide();
         }
 
         private void SetupNewUi()
@@ -651,6 +682,7 @@ namespace InTheArena.MainGame
             if (m_DraftTicket.WagerCall == steps * WagerStepCall) return;
             m_DraftTicket.SetWager(steps * WagerStepCall);
             RefreshWagerDisplay();
+            NotifyPracticeWagerAdjusted();
         }
 
         private void OnBillAddRequested()
@@ -733,6 +765,12 @@ namespace InTheArena.MainGame
             OnMainBetChanged?.Invoke();
             PlaySelectionSfx(prediction != FactionPrediction.NotSelected);
             RefreshBetSummary();
+            if (m_PracticeGuide != null)
+            {
+                // 무승부로 바꾸면 배수 문구도 달라지므로 단계가 그대로여도 다시 그립니다.
+                m_PracticeGuide.SetTeamPicked(prediction != FactionPrediction.NotSelected);
+                RefreshPracticeGuide();
+            }
         }
 
         private void ToggleRemainingTime(RemainingTimePrediction value)
@@ -1295,8 +1333,91 @@ namespace InTheArena.MainGame
         private void StopAttention()
         {
             StopSliderAttention();
+            SetTeamPickAttention(false);
             m_ConfirmAttentionTween?.Kill();
             RestoreConfirmAttentionGraphic();
+        }
+
+        private void NotifyPracticeWagerAdjusted()
+        {
+            if (m_PracticeGuide != null && m_PracticeGuide.NotifyWagerAdjusted()) RefreshPracticeGuide();
+        }
+
+        /// <summary>연습판 안내 띠에 현재 단계의 한 줄을 그리고, 그 단계에서 누를 곳을 강조합니다.</summary>
+        private void RefreshPracticeGuide()
+        {
+            if (m_PracticeGuideView == null && m_BettingUi != null)
+            {
+                m_PracticeGuideView = m_BettingUi.PracticeGuide;
+            }
+
+            PracticeGuideStep step = CurrentPracticeGuideStep;
+            if (m_PracticeGuideView != null)
+            {
+                if (step == PracticeGuideStep.None)
+                {
+                    m_PracticeGuideView.Hide();
+                }
+                else
+                {
+                    m_PracticeGuideView.Show(
+                        PracticeBettingGuide.BuildText(
+                            step,
+                            FormationSummary.Create(Context.TeamADeployments, Team.Red),
+                            FormationSummary.Create(Context.TeamBDeployments, Team.Blue),
+                            m_DraftTicket != null ? m_DraftTicket.Multiplier : 0),
+                        PracticeBettingGuide.UsesLowerSlot(step));
+                }
+            }
+
+            RefreshPracticeAttention(step);
+        }
+
+        /// <summary>안내 단계에 맞춰 팀 선택 칸이나 지갑을 강조합니다. 화면이 열려 입력을 받는 동안만 움직입니다.</summary>
+        private void RefreshPracticeAttention(PracticeGuideStep step)
+        {
+            if (!m_PracticeGuideRunning || !Application.isPlaying) return;
+
+            SetTeamPickAttention(step == PracticeGuideStep.PickTeam);
+
+            bool walletActive = m_SliderAttentionTween != null && m_SliderAttentionTween.IsActive();
+            if (step == PracticeGuideStep.AdjustWager)
+            {
+                if (!walletActive) StartSliderAttention();
+            }
+            else if (walletActive)
+            {
+                StopSliderAttention();
+            }
+        }
+
+        /// <summary>팀을 고를 차례일 때 메인 베팅 선택 칸의 색을 밝혔다 되돌립니다.</summary>
+        private void SetTeamPickAttention(bool active)
+        {
+            bool running = m_TeamPickAttentionTween != null && m_TeamPickAttentionTween.IsActive();
+            if (active == running) return;
+
+            if (running)
+            {
+                m_TeamPickAttentionTween.Kill();
+                if (m_TeamPickAttentionGraphic != null) m_TeamPickAttentionGraphic.color = m_TeamPickAttentionGraphicColor;
+            }
+
+            m_TeamPickAttentionTween = null;
+            if (!active || m_WinningTeamDropdown == null || m_WinningTeamDropdown.targetGraphic == null) return;
+
+            m_TeamPickAttentionGraphic = m_WinningTeamDropdown.targetGraphic;
+            m_TeamPickAttentionGraphicColor = m_TeamPickAttentionGraphic.color;
+            m_TeamPickAttentionTween = m_TeamPickAttentionGraphic
+                .DOColor(TeamPickAttentionColor, 0.5f)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetUpdate(true);
+        }
+
+        private void Update()
+        {
+            if (!m_PracticeGuideRunning || m_PracticeGuide == null) return;
+            if (m_PracticeGuide.Tick(Time.unscaledDeltaTime)) RefreshPracticeGuide();
         }
 
         private void RestoreConfirmAttentionGraphic()
@@ -1334,6 +1455,11 @@ namespace InTheArena.MainGame
             }
             SoundManager.Instance?.PlaySfx(SfxIds.ButtonPositive);
             StopAttention();
+            if (m_PracticeGuide != null)
+            {
+                m_PracticeGuide.NotifyConfirmed();
+                RefreshPracticeGuide();
+            }
             PlayConfirmStamp();
             AnimateNowCol(callBeforeBet, Context.CurrentCall);
             CompletePhase();
@@ -1349,6 +1475,8 @@ namespace InTheArena.MainGame
         {
             UnsubscribeEvents();
             StopAttention();
+            m_PracticeGuideRunning = false;
+            if (m_PracticeGuideView != null) m_PracticeGuideView.Hide();
             CanvasGroup canvasGroup = m_BettingContentCanvasGroup ?? m_BettingCanvasGroup;
             if (canvasGroup != null && canvasGroup.gameObject != null)
             {

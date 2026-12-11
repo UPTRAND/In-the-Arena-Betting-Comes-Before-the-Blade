@@ -297,10 +297,10 @@ namespace InTheArena.MainGame
 
         internal static FirstEliminatedColumnPrediction GetColumnPrediction(Team team, int cellIndex)
         {
-            bool isLeftColumn = cellIndex % TeamGridColumnCount == 0;
+            bool isFront = FormationLayout.IsFrontCell(team, cellIndex);
             return team == Team.Red
-                ? isLeftColumn ? FirstEliminatedColumnPrediction.RedBack : FirstEliminatedColumnPrediction.RedFront
-                : isLeftColumn ? FirstEliminatedColumnPrediction.BlueFront : FirstEliminatedColumnPrediction.BlueBack;
+                ? isFront ? FirstEliminatedColumnPrediction.RedFront : FirstEliminatedColumnPrediction.RedBack
+                : isFront ? FirstEliminatedColumnPrediction.BlueFront : FirstEliminatedColumnPrediction.BlueBack;
         }
 
         internal static SurvivingRowPrediction GetRowPrediction(Team team, int cellIndex)
@@ -319,7 +319,11 @@ namespace InTheArena.MainGame
             return Context.CurrentStageData.RoundDatas[roundIndex];
         }
 
-        private Vector3 GetGridCellCenterPosition(Team team, int cellIndex)
+        /// <summary>
+        /// 편성 칸의 전장 중심 좌표입니다. 배팅 화면의 진영 격자와 같은 방향으로 놓아
+        /// 미리 본 유닛 위치가 실제 전투 배치와 일치하게 합니다.
+        /// </summary>
+        internal static Vector3 GetGridCellCenterPosition(Team team, int cellIndex)
         {
             // 전체 전장은 7열 x 3행이다.
             // Red는 왼쪽 2열, Blue는 오른쪽 2열을 사용하고 중앙 3열은 중립 전투 영역이다.
@@ -331,8 +335,12 @@ namespace InTheArena.MainGame
                 ? col
                 : BattlefieldColumnCount - TeamGridColumnCount + col;
 
+            // 전투 카메라는 +Z를 바라보므로 Z가 클수록 화면 위쪽이다.
+            // 격자와 RoundData 인스펙터가 1행을 맨 위에 그리므로 1행을 가장 먼 줄에 둔다.
+            int battlefieldRow = BattlefieldRowCount - 1 - row;
+
             float centerX = BattlefieldMinX + (battlefieldCol + 0.5f) * GridCellSize;
-            float centerZ = BattlefieldMinZ + (row + 0.5f) * GridCellSize;
+            float centerZ = BattlefieldMinZ + (battlefieldRow + 0.5f) * GridCellSize;
 
             return new Vector3(centerX, 0f, centerZ);
         }

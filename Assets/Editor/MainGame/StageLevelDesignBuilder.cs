@@ -16,6 +16,8 @@ namespace InTheArena.MainGame.Editor
         private const string PracticeStagePath = "Assets/ScriptableObject/Stage/Practice/StageData_Practice.asset";
         private const string PracticeRoundPath = "Assets/ScriptableObject/Round/Practice/RoundData_Practice_Round01.asset";
         private const string PracticeStageName = "무료 연습 경기";
+        private const string FirstMatchMenuPath = "Tools/In The Arena/Apply First Match Openings";
+        private const string Level1OpeningRoundPath = RoundRoot + "/Stage01/RoundData_Stage01_Round01.asset";
 
         [MenuItem(MenuPath)]
         /// <summary>변경 범위를 확인한 뒤 생성 규칙으로 레벨 에셋을 갱신합니다.</summary>
@@ -55,6 +57,39 @@ namespace InTheArena.MainGame.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[StageLevelDesignBuilder] Rebuilt 15 stage level design assets and the practice stage.");
+        }
+
+        /// <summary>
+        /// 무료 연습판과 레벨 1 첫 경기의 대진만 생성 규칙으로 다시 맞춥니다.
+        /// 다른 스테이지·라운드와 로비 목록은 건드리지 않습니다.
+        /// </summary>
+        [MenuItem(FirstMatchMenuPath)]
+        public static void ApplyFirstMatchOpenings()
+        {
+            RoundData level1Opening = AssetDatabase.LoadAssetAtPath<RoundData>(Level1OpeningRoundPath);
+            RoundData practiceRound = AssetDatabase.LoadAssetAtPath<RoundData>(PracticeRoundPath);
+            if (level1Opening == null || practiceRound == null)
+            {
+                throw new MissingReferenceException("첫 대진 라운드 에셋이 없습니다. 먼저 레벨 재생성을 실행하세요.");
+            }
+
+            ApplyLevelRoundRule(level1Opening, 1, 1);
+            ApplyPracticeRoundRule(practiceRound);
+            AssetDatabase.SaveAssetIfDirty(level1Opening);
+            AssetDatabase.SaveAssetIfDirty(practiceRound);
+            Debug.Log("[StageLevelDesignBuilder] Applied the first match openings (practice and level 1 round 1).");
+        }
+
+        /// <summary>레벨 라운드 하나를 생성 규칙으로 채웁니다. 전체 재생성과 같은 규칙입니다.</summary>
+        internal static void ApplyLevelRoundRule(RoundData round, int stageNumber, int roundNumber)
+        {
+            ConfigureRound(round, roundNumber, stageNumber, LoadUnits());
+        }
+
+        /// <summary>무료 연습판 라운드를 생성 규칙으로 채웁니다. 전체 재생성과 같은 규칙입니다.</summary>
+        internal static void ApplyPracticeRoundRule(RoundData round)
+        {
+            ConfigurePracticeRound(round, LoadUnits());
         }
 
         private static UnitLookup LoadUnits()
@@ -106,18 +141,7 @@ namespace InTheArena.MainGame.Editor
         private static StageData BuildPracticeStage(UnitLookup units, StageRegionSpec region)
         {
             RoundData round = LoadOrCreateAsset<RoundData>(PracticeRoundPath);
-            var roundSo = new SerializedObject(round);
-            roundSo.FindProperty("m_RoundNumber").intValue = 1;
-            roundSo.FindProperty("m_SpecialRule").enumValueIndex = 0;
-            // 연습판은 레드가 두꺼운 전열, 블루가 후열 화력입니다.
-            ConfigureReadableOpening(
-                roundSo.FindProperty("m_TeamAGrid"),
-                roundSo.FindProperty("m_TeamBGrid"),
-                units.Knight,
-                units.Archer,
-                true);
-            roundSo.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(round);
+            ConfigurePracticeRound(round, units);
 
             StageData stage = LoadOrCreateAsset<StageData>(PracticeStagePath);
             var so = new SerializedObject(stage);
@@ -132,6 +156,22 @@ namespace InTheArena.MainGame.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(stage);
             return stage;
+        }
+
+        private static void ConfigurePracticeRound(RoundData round, UnitLookup units)
+        {
+            var roundSo = new SerializedObject(round);
+            roundSo.FindProperty("m_RoundNumber").intValue = 1;
+            roundSo.FindProperty("m_SpecialRule").enumValueIndex = 0;
+            // 연습판은 레드가 두꺼운 전열, 블루가 후열 화력입니다.
+            ConfigureReadableOpening(
+                roundSo.FindProperty("m_TeamAGrid"),
+                roundSo.FindProperty("m_TeamBGrid"),
+                units.Knight,
+                units.Archer,
+                true);
+            roundSo.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(round);
         }
 
         private static List<RoundData> BuildRounds(int stageNumber, UnitLookup units)
@@ -211,27 +251,17 @@ namespace InTheArena.MainGame.Editor
 
             SerializedProperty thickFrontGrid = redHasThickFront ? teamA : teamB;
             SerializedProperty backFireGrid = redHasThickFront ? teamB : teamA;
-            bool thickFrontIsRed = redHasThickFront;
+            Team thickFrontTeam = redHasThickFront ? Team.Red : Team.Blue;
+            Team backFireTeam = redHasThickFront ? Team.Blue : Team.Red;
 
-            SetFixedCell(thickFrontGrid, GetFrontCell(thickFrontIsRed, 0), frontUnit, 1);
-            SetFixedCell(thickFrontGrid, GetFrontCell(thickFrontIsRed, 2), frontUnit, 1);
-            SetFixedCell(thickFrontGrid, GetBackCell(thickFrontIsRed, 1), backUnit, 1);
+            // 칸 번호와 앞줄·뒷줄 기준은 배팅 미리보기와 전투 배치가 쓰는 FormationLayout을 따릅니다.
+            SetFixedCell(thickFrontGrid, FormationLayout.GetCellIndex(thickFrontTeam, 0, true), frontUnit, 1);
+            SetFixedCell(thickFrontGrid, FormationLayout.GetCellIndex(thickFrontTeam, 2, true), frontUnit, 1);
+            SetFixedCell(thickFrontGrid, FormationLayout.GetCellIndex(thickFrontTeam, 1, false), backUnit, 1);
 
-            SetFixedCell(backFireGrid, GetFrontCell(!thickFrontIsRed, 1), frontUnit, 1);
-            SetFixedCell(backFireGrid, GetBackCell(!thickFrontIsRed, 0), backUnit, 1);
-            SetFixedCell(backFireGrid, GetBackCell(!thickFrontIsRed, 2), backUnit, 1);
-        }
-
-        // 칸 번호는 행 * 2 + 열입니다. 레드(팀 A)는 오른쪽 열이, 블루(팀 B)는 왼쪽 열이 전열입니다.
-        // CombatPhase.GetColumnPrediction과 배팅 미리보기가 같은 기준을 씁니다.
-        private static int GetFrontCell(bool isRed, int row)
-        {
-            return row * 2 + (isRed ? 1 : 0);
-        }
-
-        private static int GetBackCell(bool isRed, int row)
-        {
-            return row * 2 + (isRed ? 0 : 1);
+            SetFixedCell(backFireGrid, FormationLayout.GetCellIndex(backFireTeam, 1, true), frontUnit, 1);
+            SetFixedCell(backFireGrid, FormationLayout.GetCellIndex(backFireTeam, 0, false), backUnit, 1);
+            SetFixedCell(backFireGrid, FormationLayout.GetCellIndex(backFireTeam, 2, false), backUnit, 1);
         }
 
         private static UnitData[] GetAllowedPool(int stageNumber, UnitLookup units)

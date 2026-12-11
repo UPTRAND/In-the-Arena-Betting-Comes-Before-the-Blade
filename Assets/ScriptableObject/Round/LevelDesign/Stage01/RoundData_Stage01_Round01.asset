@@ -20,6 +20,37 @@ MonoBehaviour:
     m_VariableUnitPool: []
     m_ExtraCountRange: 0
     m_SpawnProbability: 1
+  - m_IsFixed: 0
+    m_FixedUnit: {fileID: 0}
+    m_FixedCount: 1
+    m_VariableUnitPool: []
+    m_ExtraCountRange: 0
+    m_SpawnProbability: 0
+  - m_IsFixed: 0
+    m_FixedUnit: {fileID: 0}
+    m_FixedCount: 1
+    m_VariableUnitPool: []
+    m_ExtraCountRange: 0
+    m_SpawnProbability: 0
+  - m_IsFixed: 1
+    m_FixedUnit: {fileID: 11400000, guid: 2be9596ddd3eabc4e8630124f49897a5, type: 2}
+    m_FixedCount: 1
+    m_VariableUnitPool: []
+    m_ExtraCountRange: 0
+    m_SpawnProbability: 1
+  - m_IsFixed: 1
+    m_FixedUnit: {fileID: 11400000, guid: e45db4535c28e0d4ea590065455b6c11, type: 2}
+    m_FixedCount: 1
+    m_VariableUnitPool: []
+    m_ExtraCountRange: 0
+    m_SpawnProbability: 1
+  - m_IsFixed: 0
+    m_FixedUnit: {fileID: 0}
+    m_FixedCount: 1
+    m_VariableUnitPool: []
+    m_ExtraCountRange: 0
+    m_SpawnProbability: 0
+  m_TeamBGrid:
   - m_IsFixed: 1
     m_FixedUnit: {fileID: 11400000, guid: 2be9596ddd3eabc4e8630124f49897a5, type: 2}
     m_FixedCount: 1
@@ -38,19 +69,6 @@ MonoBehaviour:
     m_VariableUnitPool: []
     m_ExtraCountRange: 0
     m_SpawnProbability: 0
-  - m_IsFixed: 0
-    m_FixedUnit: {fileID: 0}
-    m_FixedCount: 1
-    m_VariableUnitPool: []
-    m_ExtraCountRange: 0
-    m_SpawnProbability: 0
-  - m_IsFixed: 0
-    m_FixedUnit: {fileID: 0}
-    m_FixedCount: 1
-    m_VariableUnitPool: []
-    m_ExtraCountRange: 0
-    m_SpawnProbability: 0
-  m_TeamBGrid:
   - m_IsFixed: 1
     m_FixedUnit: {fileID: 11400000, guid: e45db4535c28e0d4ea590065455b6c11, type: 2}
     m_FixedCount: 1
@@ -63,24 +81,6 @@ MonoBehaviour:
     m_VariableUnitPool: []
     m_ExtraCountRange: 0
     m_SpawnProbability: 1
-  - m_IsFixed: 0
-    m_FixedUnit: {fileID: 0}
-    m_FixedCount: 1
-    m_VariableUnitPool: []
-    m_ExtraCountRange: 0
-    m_SpawnProbability: 0
-  - m_IsFixed: 0
-    m_FixedUnit: {fileID: 0}
-    m_FixedCount: 1
-    m_VariableUnitPool: []
-    m_ExtraCountRange: 0
-    m_SpawnProbability: 0
-  - m_IsFixed: 0
-    m_FixedUnit: {fileID: 0}
-    m_FixedCount: 1
-    m_VariableUnitPool: []
-    m_ExtraCountRange: 0
-    m_SpawnProbability: 0
   - m_IsFixed: 0
     m_FixedUnit: {fileID: 0}
     m_FixedCount: 1

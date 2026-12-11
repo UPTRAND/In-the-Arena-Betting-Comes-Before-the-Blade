@@ -20,6 +20,10 @@ namespace InTheArena.MainGame.Editor
         private const string NewBettingPrefabPath = "Assets/Prefabs/UI/Panel/UI_BettingPhase.prefab";
         private const string ResultPrefabPath = "Assets/Prefabs/UI/Panel/UI_StageResultPanel.prefab";
         private const string BillWagerRowName = "BillWager_Row";
+        private const string PracticeGuideName = "PracticeGuide_Strip";
+        // MainContent 위쪽 가장자리 기준입니다. 연습판에서 비어 있는 메인 베팅 줄의 위와 아래입니다.
+        private static readonly Vector2 PracticeGuideUpperPosition = new Vector2(0f, -704f);
+        private static readonly Vector2 PracticeGuideLowerPosition = new Vector2(0f, -867f);
         private const string BillSpriteSheetPath = "Assets/Sprites/UI/Icon/item_sheet_preview_1280x256.png";
         private const string BillSpriteName = "item_sheet_preview_1280x256_3";
         private const int BillTableSlotCount = 5;
@@ -260,6 +264,111 @@ namespace InTheArena.MainGame.Editor
                 agreeText.alignment = TextAlignmentOptions.TopLeft;
                 agreeText.raycastTarget = false;
             }
+        }
+
+        /// <summary>
+        /// 새 배팅 프리팹에 무료 연습판의 한 줄 안내 띠만 설치합니다. 다른 프리팹과 씬은 열거나 저장하지 않습니다.
+        /// 이미 설치되어 있으면 배치를 그대로 두고 참조만 다시 연결합니다.
+        /// </summary>
+        [MenuItem("Tools/In The Arena/Install Practice Guide")]
+        public static void InstallPracticeGuide()
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(NewBettingPrefabPath);
+            try
+            {
+                UI_PracticeGuide view = EnsurePracticeGuide(root.transform);
+                if (view == null)
+                {
+                    Debug.LogError("[StageBettingUiBuilder] MainContent was not found; the practice guide was not installed.");
+                    return;
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(root, NewBettingPrefabPath);
+                Debug.Log("[StageBettingUiBuilder] Practice guide installed.");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>
+        /// 배팅 패널에 연습판 안내 띠를 만들고 UI_BettingPhase에 연결합니다.
+        /// 띠는 꺼 둔 채로 저장하며, 연습판에서만 BettingPhase가 켭니다.
+        /// </summary>
+        private static UI_PracticeGuide EnsurePracticeGuide(Transform root)
+        {
+            Transform content = FindDescendant(root, "MainContent");
+            if (content == null) return null;
+
+            Transform strip = content.Find(PracticeGuideName);
+            bool created = strip == null;
+            if (created)
+            {
+                strip = BuildPracticeGuideStrip(root, content);
+            }
+
+            UI_PracticeGuide view = strip.GetComponent<UI_PracticeGuide>();
+            if (view == null) view = strip.gameObject.AddComponent<UI_PracticeGuide>();
+
+            var serialized = new SerializedObject(view);
+            SetObject(serialized, "m_Text", strip.Find("Guide_Text")?.GetComponent<TMP_Text>());
+            if (created)
+            {
+                // 연습판은 서브 배팅이 없어 메인 베팅 줄 위아래가 비어 있습니다. 그 두 빈칸을 안내 자리로 씁니다.
+                serialized.FindProperty("m_UpperPosition").vector2Value = PracticeGuideUpperPosition;
+                serialized.FindProperty("m_LowerPosition").vector2Value = PracticeGuideLowerPosition;
+            }
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            UI_BettingPhase bettingUi = root.GetComponentInChildren<UI_BettingPhase>(true);
+            if (bettingUi != null)
+            {
+                var bettingSerialized = new SerializedObject(bettingUi);
+                SetObject(bettingSerialized, "m_PracticeGuide", view);
+                bettingSerialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            return view;
+        }
+
+        private static Transform BuildPracticeGuideStrip(Transform root, Transform content)
+        {
+            int layer = root.gameObject.layer;
+            Transform nowColBox = FindDescendant(root, "NowCol_Box");
+            Image boxSource = nowColBox != null ? nowColBox.GetComponent<Image>() : null;
+            TMP_Text valueSource = nowColBox != null ? nowColBox.Find("Col_Text")?.GetComponent<TMP_Text>() : null;
+
+            // MainContent 위쪽 가장자리를 기준으로 놓고, 세로 레이아웃에는 끼지 않게 합니다.
+            RectTransform strip = CreateCenteredRect(PracticeGuideName, content, PracticeGuideUpperPosition, new Vector2(780f, 64f), layer);
+            strip.anchorMin = new Vector2(0.5f, 1f);
+            strip.anchorMax = new Vector2(0.5f, 1f);
+            strip.anchoredPosition = PracticeGuideUpperPosition;
+            strip.SetAsLastSibling();
+            strip.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+
+            Image background = strip.gameObject.AddComponent<Image>();
+            if (boxSource != null)
+            {
+                background.sprite = boxSource.sprite;
+                background.type = boxSource.type;
+                background.color = boxSource.color;
+                background.material = boxSource.material;
+            }
+            else
+            {
+                background.color = new Color(0.2f, 0.16f, 0.1f, 0.88f);
+            }
+            // 안내 띠가 아래에 있는 입력을 가리지 않게 합니다.
+            background.raycastTarget = false;
+
+            // 가장 긴 편성 비교 줄이 줄어들지 않고 들어가는 크기를 상한으로 두어 모든 줄이 같은 크기로 보이게 합니다.
+            TMP_Text text = CreateWagerText("Guide_Text", strip, valueSource, string.Empty, Vector2.zero, new Vector2(740f, 52f), 26f, true, layer);
+            text.fontSizeMin = 20f;
+            text.color = new Color(1f, 0.93f, 0.62f, 1f);
+
+            strip.gameObject.SetActive(false);
+            return strip;
         }
 
         private static Sprite ResolveBillSprite(Transform root)
@@ -602,8 +711,9 @@ namespace InTheArena.MainGame.Editor
 
             EnsureUnitSlots(FindDescendant(root, "RedFaction_Group"));
             EnsureUnitSlots(FindDescendant(root, "BlueFaction_Group"));
-            // 프리팹을 다시 만들어도 지폐 판돈 입력이 빠지지 않도록 같은 설치 단계를 거칩니다.
+            // 프리팹을 다시 만들어도 지폐 판돈 입력과 연습 안내 띠가 빠지지 않도록 같은 설치 단계를 거칩니다.
             EnsureBillWagerControls(root);
+            EnsurePracticeGuide(root);
         }
 
         private static void EnsureUnitSlots(Transform factionGroup)
