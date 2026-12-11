@@ -29,6 +29,7 @@ namespace InTheArena.UI
         [SerializeField] private TMP_Text m_OutcomeText;
         [SerializeField] private TMP_Text m_BalanceText;
         [SerializeField] private TMP_Text m_FooterInfoText;
+        private GameObject m_TitleOrnament;
         [SerializeField] private TMP_Text m_ContinueLabel;
         [SerializeField] private Button m_SecondaryButton;
         [SerializeField] private TMP_Text m_SecondaryLabel;
@@ -426,6 +427,7 @@ namespace InTheArena.UI
             if (m_CombatResult == null)
             {
                 if (m_OutcomeText != null) m_OutcomeText.gameObject.SetActive(false);
+                SetTitleOrnamentVisible(true);
                 return;
             }
 
@@ -433,6 +435,22 @@ namespace InTheArena.UI
             if (m_OutcomeText == null) return;
             m_OutcomeText.gameObject.SetActive(true);
             m_OutcomeText.text = FormatOutcome(m_CombatResult);
+            SetTitleOrnamentVisible(false);
+        }
+
+        /// <summary>
+        /// 제목 아래 장식의 표시 여부를 바꿉니다. 결과 한 줄이 그 자리를 쓰므로 함께 보이면 겹칩니다.
+        /// </summary>
+        private void SetTitleOrnamentVisible(bool visible)
+        {
+            if (m_TitleOrnament == null)
+            {
+                Transform ornament = FindDescendant(transform, "Deko_Up");
+                if (ornament == null) return;
+                m_TitleOrnament = ornament.gameObject;
+            }
+
+            m_TitleOrnament.SetActive(visible);
         }
 
         private void ShowBalanceText()
@@ -483,7 +501,8 @@ namespace InTheArena.UI
             // 에디터의 미연결 직렬화 참조는 ??=로 판별할 수 없으므로 Unity null 비교를 사용합니다.
             if (m_OutcomeText == null)
             {
-                m_OutcomeText = CreatePanelText(template, panel, "Outcome_Text", new Vector2(0.5f, 1f), new Vector2(0f, -160f), new Vector2(620f, 60f), 34f);
+                // 제목 글자(아래 끝 약 -150)와 배팅 내역 목록(위 끝 -215) 사이, 제목 장식이 있던 띠에 놓습니다.
+                m_OutcomeText = CreatePanelText(template, panel, "Outcome_Text", new Vector2(0.5f, 1f), new Vector2(0f, -194f), new Vector2(620f, 46f), 32f);
             }
             if (m_BalanceText == null)
             {
@@ -500,7 +519,8 @@ namespace InTheArena.UI
 
             if (m_FooterInfoText == null && panel != null && template != null)
             {
-                m_FooterInfoText = CreatePanelText(template, panel, "FooterInfo_Text", new Vector2(0.5f, 0f), new Vector2(0f, 174f), new Vector2(650f, 50f), 26f);
+                // 계속 버튼 위 끝(210)과 지급액 상자 아래 끝(약 310) 사이에 놓아 버튼 글자와 겹치지 않게 합니다.
+                m_FooterInfoText = CreatePanelText(template, panel, "FooterInfo_Text", new Vector2(0.5f, 0f), new Vector2(0f, 258f), new Vector2(650f, 44f), 26f);
             }
 
             if (m_SecondaryButton == null)

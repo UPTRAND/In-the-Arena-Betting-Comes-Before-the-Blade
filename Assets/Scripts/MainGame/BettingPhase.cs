@@ -1,6 +1,7 @@
 #if UNITY_6000_0_OR_NEWER
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using DG.Tweening;
 using InTheArena.Unit;
@@ -43,7 +44,7 @@ namespace InTheArena.MainGame
     public class BettingPhase : RoundPhaseBase
     {
         public const int WagerStepCall = BettingRules.WagerStepCall;
-        private const int AdditionalBetBonusCall = 500;
+        private const int AdditionalBetBonusCall = BettingRules.AdditionalBetBonusCall;
         private const float DropdownOptionHeight = 65f;
         [Header("Round / Team Info")]
         [SerializeField] private CanvasGroup m_BettingCanvasGroup;
@@ -118,6 +119,7 @@ namespace InTheArena.MainGame
         private Tween m_ConfirmAttentionTween;
         private bool m_SliderTouched;
         private EventTrigger.Entry m_SliderPointerDownEntry;
+        private UI_BillWager m_BillWager;
         private Graphic m_ConfirmAttentionGraphic;
         private Color m_ConfirmAttentionGraphicColor;
         private bool m_HasConfirmAttentionGraphicColor;
@@ -171,6 +173,46 @@ namespace InTheArena.MainGame
             {
                 return Context != null && Context.RoundItemUsage.HasUsed(ItemType.Insurance);
             }
+        }
+
+        /// <summary>판돈 초안을 고칠 수 있는 상태인지 여부입니다. 확정한 뒤에는 고칠 수 없습니다.</summary>
+        public bool CanEditWager => Context != null && m_DraftTicket != null &&
+            !IsPhaseCompleted && !m_DraftTicket.IsPlaced;
+
+        /// <summary>지폐 한 장을 더 올릴 수 있는지 여부입니다. 한도는 확정 검증과 같은 보유액 기준입니다.</summary>
+        public bool CanAddWagerBill => CanEditWager &&
+            BettingRules.CanAddWagerStep(Context.CurrentCall, m_DraftTicket.WagerCall);
+
+        /// <summary>지폐 한 장을 뺄 수 있는지 여부입니다. 최소 판돈에서는 뺄 수 없습니다.</summary>
+        public bool CanRemoveWagerBill => CanEditWager &&
+            BettingRules.CanRemoveWagerStep(m_DraftTicket.WagerCall);
+
+        /// <summary>
+        /// 지폐 한 장만큼 판돈 초안을 올립니다. 초안만 바뀌며 실제 잔액은 확정할 때 한 번 차감됩니다.
+        /// 한도에 닿았거나 이미 확정했으면 아무것도 바꾸지 않고 false를 반환합니다.
+        /// </summary>
+        public bool TryAddWagerBill()
+        {
+            if (!CanAddWagerBill) return false;
+            m_DraftTicket.SetWager(m_DraftTicket.WagerCall + WagerStepCall);
+            RefreshWagerInputs();
+            return true;
+        }
+
+        /// <summary>지폐 한 장만큼 판돈 초안을 내립니다. 최소 판돈이거나 이미 확정했으면 false를 반환합니다.</summary>
+        public bool TryRemoveWagerBill()
+        {
+            if (!CanRemoveWagerBill) return false;
+            m_DraftTicket.SetWager(m_DraftTicket.WagerCall - WagerStepCall);
+            RefreshWagerInputs();
+            return true;
+        }
+
+        /// <summary>아이템 사용처럼 초안 밖의 조건이 바뀐 뒤 잔액 미리보기를 다시 계산합니다.</summary>
+        public void RefreshWagerPreview()
+        {
+            if (Context == null || m_DraftTicket == null) return;
+            RefreshWagerDisplay();
         }
 
         public override async Awaitable PreparePhaseAsync(CancellationToken token)
@@ -364,12 +406,27 @@ namespace InTheArena.MainGame
             if (m_TeamANameText != null) m_TeamANameText.text = "Red Team";
             if (m_TeamBNameText != null) m_TeamBNameText.text = "Blue Team";
 
+            UI_BillWager billWager = ResolveBillWager();
             if (m_WagerSlider != null)
             {
                 m_WagerSlider.wholeNumbers = true;
                 m_WagerSlider.minValue = 1f;
                 m_WagerSlider.maxValue = Mathf.Max(1, GetMaximumWagerCall() / WagerStepCall);
                 m_WagerSlider.SetValueWithoutNotify(m_DraftTicket.WagerCall / WagerStepCall);
+                // 지폐 입력이 있으면 같은 판돈을 두 군데서 고치지 않도록 슬라이더를 숨깁니다.
+                m_WagerSlider.gameObject.SetActive(billWager == null);
+            }
+
+            if (billWager != null)
+            {
+                billWager.gameObject.SetActive(true);
+                billWager.ResetVisuals();
+            }
+
+            if (m_ConfirmBetButton != null)
+            {
+                m_ConfirmBetButton.transform.DOKill();
+                m_ConfirmBetButton.transform.localScale = Vector3.one;
             }
 
             SetupNewUi();
@@ -423,7 +480,7 @@ namespace InTheArena.MainGame
                     ? "- Col"
                     : context.IsPractice
                         ? "연습"
-                        : $"{context.TargetCall} Col";
+                        : FormatCol(context.TargetCall);
             }
         }
 
@@ -511,6 +568,15 @@ namespace InTheArena.MainGame
                 m_SliderPointerDownEntry.callback.AddListener(_ => StopSliderAttention());
                 m_SliderHandlePointerTrigger.triggers.Add(m_SliderPointerDownEntry);
             }
+            UI_BillWager billWager = ResolveBillWager();
+            if (billWager != null)
+            {
+                // 준비 단계가 겹쳐 불려도 한 번 누르기가 두 번 세지지 않도록 다시 붙이기 전에 뗍니다.
+                billWager.AddRequested -= OnBillAddRequested;
+                billWager.RemoveRequested -= OnBillRemoveRequested;
+                billWager.AddRequested += OnBillAddRequested;
+                billWager.RemoveRequested += OnBillRemoveRequested;
+            }
             if (m_WinningTeamDropdown != null) m_WinningTeamDropdown.onValueChanged.AddListener(OnWinningTeamChanged);
             if (m_GameEndTimeDropdown != null) m_GameEndTimeDropdown.onValueChanged.AddListener(OnGameEndTimeChanged);
             if (m_OddEvenDropdown != null) m_OddEvenDropdown.onValueChanged.AddListener(OnOddEvenChanged);
@@ -552,6 +618,11 @@ namespace InTheArena.MainGame
                 m_SliderHandlePointerTrigger.triggers.Remove(m_SliderPointerDownEntry);
                 m_SliderPointerDownEntry = null;
             }
+            if (m_BillWager != null)
+            {
+                m_BillWager.AddRequested -= OnBillAddRequested;
+                m_BillWager.RemoveRequested -= OnBillRemoveRequested;
+            }
             if (m_WinningTeamDropdown != null) m_WinningTeamDropdown.onValueChanged.RemoveListener(OnWinningTeamChanged);
             if (m_GameEndTimeDropdown != null) m_GameEndTimeDropdown.onValueChanged.RemoveListener(OnGameEndTimeChanged);
             if (m_OddEvenDropdown != null) m_OddEvenDropdown.onValueChanged.RemoveListener(OnOddEvenChanged);
@@ -575,9 +646,42 @@ namespace InTheArena.MainGame
 
         private void OnWagerChanged(float value)
         {
+            if (!CanEditWager) return;
             int steps = Mathf.Clamp(Mathf.RoundToInt(value), 1, GetMaximumWagerCall() / WagerStepCall);
             if (m_DraftTicket.WagerCall == steps * WagerStepCall) return;
             m_DraftTicket.SetWager(steps * WagerStepCall);
+            RefreshWagerDisplay();
+        }
+
+        private void OnBillAddRequested()
+        {
+            StopSliderAttention();
+            if (!TryAddWagerBill()) return;
+            PlaySelectionSfx(true);
+            if (m_BillWager != null) m_BillWager.PlayBillMove(true);
+        }
+
+        private void OnBillRemoveRequested()
+        {
+            StopSliderAttention();
+            if (!TryRemoveWagerBill()) return;
+            PlaySelectionSfx(false);
+            if (m_BillWager != null) m_BillWager.PlayBillMove(false);
+        }
+
+        /// <summary>지폐 입력 뷰를 찾습니다. 프리팹이 직렬화한 참조를 먼저 쓰고, 없으면 자식에서 찾습니다.</summary>
+        private UI_BillWager ResolveBillWager()
+        {
+            if (m_BillWager != null) return m_BillWager;
+            if (m_BettingUi != null) m_BillWager = m_BettingUi.BillWager;
+            if (m_BillWager == null) m_BillWager = GetComponentInChildren<UI_BillWager>(true);
+            return m_BillWager;
+        }
+
+        /// <summary>판돈 초안이 바뀐 직후 슬라이더와 금액 표시를 같은 값으로 맞춥니다.</summary>
+        private void RefreshWagerInputs()
+        {
+            if (m_WagerSlider != null) m_WagerSlider.SetValueWithoutNotify(m_DraftTicket.WagerCall / WagerStepCall);
             RefreshWagerDisplay();
         }
 
@@ -711,39 +815,56 @@ namespace InTheArena.MainGame
         private void RefreshBetSummary()
         {
             RefreshSelectionVisuals();
-            int wager = Mathf.Clamp(m_DraftTicket.WagerCall, WagerStepCall, GetMaximumWagerCall());
-            m_DraftTicket.SetWager(wager);
+            int wager = SyncDraftWagerToLimit();
             if (m_WagerSlider != null) m_WagerSlider.SetValueWithoutNotify(wager / WagerStepCall);
             RefreshWagerDisplay();
         }
 
+        /// <summary>
+        /// 초안 판돈을 최소 판돈과 보유액 한도 안으로 맞춥니다.
+        /// 확정한 티켓은 금액을 고칠 수 없으므로 그대로 둡니다.
+        /// </summary>
+        private int SyncDraftWagerToLimit()
+        {
+            int wager = m_DraftTicket.WagerCall;
+            if (m_DraftTicket.IsPlaced) return wager;
+
+            int clamped = Mathf.Clamp(wager, WagerStepCall, GetMaximumWagerCall());
+            if (clamped != wager) m_DraftTicket.SetWager(clamped);
+            return clamped;
+        }
+
         private void RefreshWagerDisplay()
         {
-            int wager = Mathf.Clamp(m_DraftTicket.WagerCall, WagerStepCall, GetMaximumWagerCall());
-            m_DraftTicket.SetWager(wager);
-            int remainingCall = Mathf.Max(0, Context.CurrentCall - wager);
-            if (m_CurrentCallText != null) m_CurrentCallText.text = $"{remainingCall} Call";
+            int wager = SyncDraftWagerToLimit();
+            bool hasAdditionalBet = Context.RoundItemUsage.HasUsed(ItemType.AdditionalBetTicket);
+            bool hasInsurance = Context.RoundItemUsage.HasUsed(ItemType.Insurance);
+            // 확정한 뒤에는 원금이 이미 빠져 있으므로 확정 전 보유액으로 되돌려 같은 미리보기를 유지합니다.
+            int ownedCall = m_DraftTicket.IsPlaced ? Context.CurrentCall + wager : Context.CurrentCall;
+            WagerPreview preview = WagerPreview.Create(ownedCall, m_DraftTicket, hasAdditionalBet, hasInsurance);
+
+            if (m_CurrentCallText != null) m_CurrentCallText.text = FormatCol(preview.RemainingCall);
             SetNowCol(Context.CurrentCall);
-            if (m_WagerCallText != null) m_WagerCallText.text = $"{wager} Call";
-            string multiplierLabel = m_DraftTicket.Multiplier > 0
-                ? $"×{m_DraftTicket.Multiplier}"
-                : "확인";
-            if (m_NewMultiplierText != null) m_NewMultiplierText.text = multiplierLabel;
-            if (m_MultiplierText != null) m_MultiplierText.text = multiplierLabel;
-            if (m_EstimatedPayoutText != null)
+            if (m_WagerCallText != null) m_WagerCallText.text = FormatCol(wager);
+
+            // 새 배팅 화면은 확정 도장에 팀과 금액을 적고, 배당은 아래 미리보기 줄에서 보여줍니다.
+            if (m_NewMultiplierText != null)
             {
-                int effectiveWager = wager;
-                if (Context.RoundItemUsage.HasUsed(ItemType.AdditionalBetTicket))
-                {
-                    effectiveWager += AdditionalBetBonusCall;
-                }
-
-                m_EstimatedPayoutText.text = $"{effectiveWager * m_DraftTicket.Multiplier} Call";
+                m_NewMultiplierText.text = BuildConfirmLabel(m_DraftTicket.Faction, wager);
             }
+            if (m_MultiplierText != null && m_MultiplierText != m_NewMultiplierText)
+            {
+                m_MultiplierText.text = m_DraftTicket.Multiplier > 0
+                    ? $"×{m_DraftTicket.Multiplier}"
+                    : "확인";
+            }
+            if (m_EstimatedPayoutText != null) m_EstimatedPayoutText.text = FormatCol(preview.WinPayoutCall);
 
-            bool valid = m_DraftTicket.Validate(Context.CurrentStageData, Context, Context.CurrentCall, out _);
+            bool valid = CanEditWager &&
+                m_DraftTicket.Validate(Context.CurrentStageData, Context, Context.CurrentCall, out _);
             if (m_ConfirmBetButton != null) m_ConfirmBetButton.interactable = valid;
             RefreshConfirmAttention(valid);
+            RefreshBillWagerView();
             if (m_ValidationText != null)
             {
                 m_ValidationText.text = string.Empty;
@@ -753,13 +874,90 @@ namespace InTheArena.MainGame
             if (m_AgreeText != null)
             {
                 bool hasSelection = m_DraftTicket.Faction != FactionPrediction.NotSelected;
-                m_AgreeText.text = !hasSelection
-                    ? "필수 메인 베팅에서 레드·블루·무승부를 선택해 주세요."
-                    : m_DraftTicket.Faction == FactionPrediction.Draw
-                        ? "무승부 적중 시 3배 지급 · 서브 베팅 불가"
-                        : "위 배팅에 동의하십니까?";
-                m_AgreeText.color = hasSelection ? AgreeTextColor : AgreeWarningColor;
+                bool canAfford = ownedCall >= WagerStepCall;
+                m_AgreeText.text = !canAfford
+                    ? $"보유 Col이 {FormatCol(WagerStepCall)}보다 적어\n배팅할 수 없습니다."
+                    : !hasSelection
+                        ? "필수 메인 베팅에서\n레드·블루·무승부를\n선택해 주세요."
+                        : BuildWagerSummary(
+                            m_DraftTicket.Faction,
+                            Mathf.Max(0, m_DraftTicket.SelectedCategoryCount - 1),
+                            preview,
+                            hasAdditionalBet,
+                            hasInsurance,
+                            BuildGoalLine(Context.IsPractice, Context.CurrentRound, Context.MaxRounds, Context.TargetCall));
+                m_AgreeText.color = hasSelection && canAfford ? AgreeTextColor : AgreeWarningColor;
             }
+        }
+
+        /// <summary>지폐 지갑과 배팅표에 현재 초안과 버튼 한도를 그립니다.</summary>
+        private void RefreshBillWagerView()
+        {
+            if (m_BillWager == null || m_DraftTicket == null) return;
+            m_BillWager.Render(new BillWagerViewState(
+                m_DraftTicket.WagerCall,
+                WagerStepCall,
+                CanAddWagerBill,
+                CanRemoveWagerBill));
+        }
+
+        /// <summary>금액을 천 단위 구분과 Col 단위로 표기합니다.</summary>
+        internal static string FormatCol(int value)
+        {
+            return $"{Mathf.Max(0, value).ToString("N0", CultureInfo.InvariantCulture)} Col";
+        }
+
+        /// <summary>
+        /// 확정 도장에 적는 문구입니다. 무엇에 얼마를 거는지 그대로 읽히게 하고,
+        /// 도장 테두리 안에 들어오도록 팀·금액·동작을 한 줄씩 나눕니다.
+        /// </summary>
+        internal static string BuildConfirmLabel(FactionPrediction faction, int wagerCall)
+        {
+            string target = faction switch
+            {
+                FactionPrediction.Red => "레드에",
+                FactionPrediction.Blue => "블루에",
+                FactionPrediction.Draw => "무승부에",
+                _ => null
+            };
+            return target == null ? "확인" : $"{target}\n{FormatCol(wagerCall)}\n걸기";
+        }
+
+        /// <summary>
+        /// 확정 전에 보여주는 정산 미리보기입니다. 서브 배팅을 고르면 모두 맞혀야 지급되고,
+        /// 추가 배팅권은 적중 지급에, 보험은 빗나갔을 때의 환급에 반영됩니다.
+        /// </summary>
+        internal static string BuildWagerSummary(
+            FactionPrediction faction,
+            int subBetCount,
+            WagerPreview preview,
+            bool hasAdditionalBet,
+            bool hasInsurance,
+            string goalLine)
+        {
+            string condition = faction == FactionPrediction.Draw
+                ? "무승부면"
+                : subBetCount > 0 ? "모두 맞히면" : "맞히면";
+            string multiplier = hasAdditionalBet
+                ? $"×{preview.Multiplier}(+{BettingRules.AdditionalBetBonusCall})"
+                : $"×{preview.Multiplier}";
+            string win = $"{condition} {multiplier} · 잔액 {FormatCol(preview.BalanceIfWin)}";
+            string loss = hasInsurance
+                ? $"빗나가도 잔액 {FormatCol(preview.BalanceIfLoss)} (보험)"
+                : $"빗나가면 잔액 {FormatCol(preview.BalanceIfLoss)}";
+            return string.IsNullOrEmpty(goalLine)
+                ? $"{win}\n{loss}"
+                : $"{win}\n{loss}\n<size=80%>{goalLine}</size>";
+        }
+
+        /// <summary>실전에서 판돈을 정할 때 함께 보는 남은 경기 수와 목표 금액입니다. 연습에서는 비웁니다.</summary>
+        internal static string BuildGoalLine(bool isPractice, int currentRound, int maxRounds, int targetCall)
+        {
+            if (isPractice) return string.Empty;
+            // 지금 고르는 경기도 아직 치르지 않았으므로 남은 경기에 포함합니다.
+            int remainingRounds = Mathf.Max(1, maxRounds - currentRound + 1);
+            string rounds = remainingRounds <= 1 ? "마지막 경기" : $"남은 경기 {remainingRounds}";
+            return $"{rounds} · 목표 {FormatCol(targetCall)}";
         }
 
         private int GetMaximumWagerCall()
@@ -823,14 +1021,16 @@ namespace InTheArena.MainGame
 
             if (itemData.ItemType == ItemType.AdditionalBetTicket)
             {
-                message = $"추가 배팅권을 사용했습니다. (+{AdditionalBetBonusCall} Call)";
+                message = $"추가 배팅권을 사용했습니다. (+{AdditionalBetBonusCall} Col)";
+                RefreshWagerPreview();
                 OnItemUsed?.Invoke(itemData);
                 return true;
             }
 
             if (itemData.ItemType == ItemType.Insurance)
             {
-                message = "보험을 사용했습니다. 패배 시 배팅 Call을 돌려받습니다.";
+                message = "보험을 사용했습니다. 패배 시 배팅 Col을 돌려받습니다.";
+                RefreshWagerPreview();
                 OnItemUsed?.Invoke(itemData);
                 return true;
             }
@@ -896,7 +1096,11 @@ namespace InTheArena.MainGame
             AnimateNowCol(from, targetCall);
         }
 
-        public void AnimateNowCol(int fromCall, int targetCall) => DOTween.To(() => fromCall, SetNowCol, Mathf.Max(0, targetCall), 0.45f).SetEase(Ease.OutCubic).SetTarget(m_NowColInfoText);
+        public void AnimateNowCol(int fromCall, int targetCall)
+        {
+            if (m_NowColInfoText == null) return;
+            DOTween.To(() => fromCall, SetNowCol, Mathf.Max(0, targetCall), 0.45f).SetEase(Ease.OutCubic).SetTarget(m_NowColInfoText);
+        }
 
         public void PlayNowColRewardAnimation(RectTransform source, int fromCall, int targetCall)
         {
@@ -1021,27 +1225,47 @@ namespace InTheArena.MainGame
 
         private void SetNowCol(int value)
         {
-            if (m_NowColInfoText != null) m_NowColInfoText.text = $"{Mathf.Max(0, value)} Col";
+            if (m_NowColInfoText != null) m_NowColInfoText.text = FormatCol(value);
         }
 
+        /// <summary>판돈을 조절하는 곳을 첫 입력 전까지 살짝 키웠다 줄여 눈에 띄게 합니다.</summary>
         private void StartSliderAttention()
         {
             m_SliderTouched = false;
-            if (m_WagerSlider?.handleRect == null) return;
-            Transform handle = m_WagerSlider.handleRect;
-            handle.DOKill();
-            m_SliderAttentionTween = handle.DOScale(1.12f, 0.5f).SetLoops(-1, LoopType.Yoyo).SetUpdate(true);
+            Transform target = GetWagerAttentionTarget();
+            if (target == null) return;
+            target.DOKill();
+            target.localScale = Vector3.one;
+            m_SliderAttentionTween = target.DOScale(1.12f, 0.5f).SetLoops(-1, LoopType.Yoyo).SetUpdate(true);
         }
 
         private void StopSliderAttention()
         {
             if (m_SliderTouched) return;
             m_SliderTouched = true;
-            if (m_WagerSlider?.handleRect != null)
+            Transform target = GetWagerAttentionTarget();
+            if (target != null)
             {
-                m_WagerSlider.handleRect.DOKill();
-                m_WagerSlider.handleRect.localScale = Vector3.one;
+                target.DOKill();
+                target.localScale = Vector3.one;
             }
+        }
+
+        /// <summary>지폐 입력이 있으면 지갑의 지폐를, 없으면 슬라이더 손잡이를 강조합니다.</summary>
+        private Transform GetWagerAttentionTarget()
+        {
+            if (m_BillWager != null && m_BillWager.AttentionTarget != null) return m_BillWager.AttentionTarget;
+            return m_WagerSlider != null ? m_WagerSlider.handleRect : null;
+        }
+
+        /// <summary>확정 도장이 찍히는 짧은 연출입니다. 살짝 떠 있다가 눌러 찍히듯 제자리로 돌아옵니다.</summary>
+        private void PlayConfirmStamp()
+        {
+            if (m_ConfirmBetButton == null) return;
+            Transform stamp = m_ConfirmBetButton.transform;
+            stamp.DOKill();
+            stamp.localScale = Vector3.one * 1.22f;
+            stamp.DOScale(1f, 0.16f).SetEase(Ease.InCubic).SetUpdate(true);
         }
 
         private void RefreshConfirmAttention(bool valid)
@@ -1085,7 +1309,8 @@ namespace InTheArena.MainGame
         /// <summary>메인 필수 티켓을 확정하여 원금을 차감하고 퀘스트 배팅 이벤트를 기록합니다.</summary>
         private void OnConfirmBetClicked()
         {
-            if (IsPhaseCompleted)
+            // 확정은 한 번만 받습니다. 반복 입력은 원금을 다시 차감하지 않습니다.
+            if (!CanEditWager)
             {
                 return;
             }
@@ -1109,8 +1334,12 @@ namespace InTheArena.MainGame
             }
             SoundManager.Instance?.PlaySfx(SfxIds.ButtonPositive);
             StopAttention();
+            PlayConfirmStamp();
             AnimateNowCol(callBeforeBet, Context.CurrentCall);
             CompletePhase();
+            // 확정한 뒤에는 지폐와 도장을 잠가 금액을 더 고칠 수 없음을 보여줍니다.
+            if (m_ConfirmBetButton != null) m_ConfirmBetButton.interactable = false;
+            RefreshBillWagerView();
             if (UsesContinuousPresentation) LockInteractionForCombatPreparation();
             m_PhaseCompletionSource?.TrySetResult();
         }

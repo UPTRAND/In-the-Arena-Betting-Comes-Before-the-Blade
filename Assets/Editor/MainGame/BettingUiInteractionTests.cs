@@ -32,6 +32,8 @@ namespace InTheArena.MainGame.Editor
 
                 Slider slider = root.GetComponentInChildren<Slider>(true);
                 Assert.That(slider, Is.Not.Null);
+                // 지폐 입력이 설치된 화면에서는 슬라이더가 꺼져 있습니다. 지폐 입력이 없는 화면의 대체 경로로 켜서 검증합니다.
+                slider.gameObject.SetActive(true);
                 slider.interactable = true;
                 slider.minValue = 1f;
                 slider.maxValue = 100f;

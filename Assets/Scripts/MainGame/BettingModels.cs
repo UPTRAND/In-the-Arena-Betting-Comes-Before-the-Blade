@@ -10,10 +10,88 @@ namespace InTheArena.MainGame
     {
         public const int WagerStepCall = 100;
 
+        /// <summary>추가 배팅권이 적중 지급 계산에 더하는 판돈입니다.</summary>
+        public const int AdditionalBetBonusCall = 500;
+
         /// <summary>최소 금액 이상이며 베팅 단위에 맞는 금액인지 검사합니다.</summary>
         public static bool IsValidWager(int amount)
         {
             return amount >= WagerStepCall && amount % WagerStepCall == 0;
+        }
+
+        /// <summary>보유액으로 걸 수 있는 최대 판돈입니다. 최소 판돈에 못 미치면 0을 반환합니다.</summary>
+        public static int GetMaximumWager(int availableCall)
+        {
+            return availableCall < WagerStepCall ? 0 : availableCall / WagerStepCall * WagerStepCall;
+        }
+
+        /// <summary>
+        /// 초안에 지폐 한 장을 더 올릴 수 있는지 반환합니다.
+        /// 보유액에서 초안을 뺀 금액이 한 장 이상 남아 있어야 하며, 확정 검증의 상한과 같습니다.
+        /// </summary>
+        public static bool CanAddWagerStep(int availableCall, int draftWager)
+        {
+            return draftWager >= 0 && availableCall - draftWager >= WagerStepCall;
+        }
+
+        /// <summary>초안에서 지폐 한 장을 뺄 수 있는지 반환합니다. 최소 판돈 아래로는 내려가지 않습니다.</summary>
+        public static bool CanRemoveWagerStep(int draftWager)
+        {
+            return draftWager - WagerStepCall >= WagerStepCall;
+        }
+
+        /// <summary>선택한 항목이 모두 적중했을 때의 지급액입니다. 정산과 미리보기가 같은 식을 씁니다.</summary>
+        public static int GetWinPayout(int wagerCall, int multiplier, bool hasAdditionalBet)
+        {
+            int effectiveWager = hasAdditionalBet ? wagerCall + AdditionalBetBonusCall : wagerCall;
+            return checked(effectiveWager * Math.Max(0, multiplier));
+        }
+
+        /// <summary>적중하지 못했을 때의 지급액입니다. 보험을 쓴 경우에만 원금을 돌려받습니다.</summary>
+        public static int GetLossPayout(int wagerCall, bool hasInsurance)
+        {
+            return hasInsurance ? wagerCall : 0;
+        }
+    }
+
+    /// <summary>
+    /// 확정 전 초안으로 계산한 잔액 미리보기입니다. 실제 잔액은 확정할 때만 바뀝니다.
+    /// </summary>
+    public readonly struct WagerPreview
+    {
+        public int OwnedCall { get; }
+        public int WagerCall { get; }
+        public int Multiplier { get; }
+        public int WinPayoutCall { get; }
+        public int LossPayoutCall { get; }
+
+        /// <summary>확정하면 남는 잔액입니다.</summary>
+        public int RemainingCall => Math.Max(0, OwnedCall - WagerCall);
+
+        /// <summary>예측이 모두 맞았을 때의 정산 후 잔액입니다.</summary>
+        public int BalanceIfWin => RemainingCall + WinPayoutCall;
+
+        /// <summary>예측이 빗나갔을 때의 정산 후 잔액입니다.</summary>
+        public int BalanceIfLoss => RemainingCall + LossPayoutCall;
+
+        /// <summary>메인 배팅을 골라 배당이 정해졌는지 여부입니다.</summary>
+        public bool HasPrediction => Multiplier > 0;
+
+        public WagerPreview(int ownedCall, int wagerCall, int multiplier, bool hasAdditionalBet, bool hasInsurance)
+        {
+            OwnedCall = Math.Max(0, ownedCall);
+            WagerCall = Math.Max(0, wagerCall);
+            Multiplier = Math.Max(0, multiplier);
+            WinPayoutCall = BettingRules.GetWinPayout(WagerCall, Multiplier, hasAdditionalBet);
+            LossPayoutCall = BettingRules.GetLossPayout(WagerCall, hasInsurance);
+        }
+
+        /// <summary>초안 티켓과 이번 라운드의 아이템 사용 여부로 미리보기를 만듭니다.</summary>
+        public static WagerPreview Create(int ownedCall, RoundBetTicket draft, bool hasAdditionalBet, bool hasInsurance)
+        {
+            return draft == null
+                ? new WagerPreview(ownedCall, 0, 0, false, false)
+                : new WagerPreview(ownedCall, draft.WagerCall, draft.Multiplier, hasAdditionalBet, hasInsurance);
         }
     }
 
@@ -505,19 +583,11 @@ namespace InTheArena.MainGame
 
             if (isWin)
             {
-                int effectiveWager = ticket.WagerCall;
-                if (ticket.HasAdditionalBet)
-                {
-                    effectiveWager += 500;
-                }
-                payout = checked(effectiveWager * ticket.Multiplier);
+                payout = BettingRules.GetWinPayout(ticket.WagerCall, ticket.Multiplier, ticket.HasAdditionalBet);
             }
             else
             {
-                if (ticket.HasInsurance)
-                {
-                    payout = ticket.WagerCall;
-                }
+                payout = BettingRules.GetLossPayout(ticket.WagerCall, ticket.HasInsurance);
             }
 
             ticket.MarkSettled();

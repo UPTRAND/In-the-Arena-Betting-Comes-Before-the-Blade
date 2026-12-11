@@ -19,6 +19,10 @@ namespace InTheArena.MainGame.Editor
         private const string BettingPrefabPath = "Assets/Prefabs/UI/Panel/BettingPhaseUI.prefab";
         private const string NewBettingPrefabPath = "Assets/Prefabs/UI/Panel/UI_BettingPhase.prefab";
         private const string ResultPrefabPath = "Assets/Prefabs/UI/Panel/UI_StageResultPanel.prefab";
+        private const string BillWagerRowName = "BillWager_Row";
+        private const string BillSpriteSheetPath = "Assets/Sprites/UI/Icon/item_sheet_preview_1280x256.png";
+        private const string BillSpriteName = "item_sheet_preview_1280x256_3";
+        private const int BillTableSlotCount = 5;
 
         [MenuItem("Tools/In The Arena/Install Team Betting Controls")]
         public static void InstallTeamBettingControls()
@@ -88,6 +92,275 @@ namespace InTheArena.MainGame.Editor
         }
 
         /// <summary>기존 결과 프리팹의 디자인을 유지하며 저장 복구 버튼을 연결합니다.</summary>
+        /// <summary>
+        /// 새 배팅 프리팹에 지폐 판돈 입력만 설치합니다. 다른 프리팹과 씬은 열거나 저장하지 않습니다.
+        /// 이미 설치되어 있으면 배치를 그대로 두고 참조만 다시 연결합니다.
+        /// </summary>
+        [MenuItem("Tools/In The Arena/Install Bill Wager Controls")]
+        public static void InstallBillWagerControls()
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(NewBettingPrefabPath);
+            try
+            {
+                UI_BillWager view = EnsureBillWagerControls(root.transform);
+                if (view == null)
+                {
+                    Debug.LogError("[StageBettingUiBuilder] BetAmount_Group was not found; bill wager controls were not installed.");
+                    return;
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(root, NewBettingPrefabPath);
+                Debug.Log("[StageBettingUiBuilder] Bill wager controls installed.");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>
+        /// 판돈 영역에 지폐 지갑·배팅표·-100 버튼을 만들고 UI_BettingPhase에 연결합니다.
+        /// 같은 금액을 고치던 슬라이더는 지우지 않고 꺼 둡니다.
+        /// </summary>
+        private static UI_BillWager EnsureBillWagerControls(Transform root)
+        {
+            Transform group = FindDescendant(root, "BetAmount_Group");
+            if (group == null) return null;
+
+            Transform row = group.Find(BillWagerRowName);
+            if (row == null)
+            {
+                row = BuildBillWagerRow(root, group);
+            }
+
+            UI_BillWager view = row.GetComponent<UI_BillWager>();
+            if (view == null) view = row.gameObject.AddComponent<UI_BillWager>();
+            BindBillWagerView(view, row);
+
+            Transform slider = group.Find("Betting_Slider");
+            if (slider != null && slider.gameObject.activeSelf) slider.gameObject.SetActive(false);
+
+            UI_BettingPhase bettingUi = root.GetComponentInChildren<UI_BettingPhase>(true);
+            if (bettingUi != null)
+            {
+                var serialized = new SerializedObject(bettingUi);
+                SetObject(serialized, "m_BillWager", view);
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            ConfigureWagerSummaryTexts(root);
+            return view;
+        }
+
+        private static Transform BuildBillWagerRow(Transform root, Transform group)
+        {
+            int layer = root.gameObject.layer;
+            Transform nowColBox = group.Find("NowCol_Box");
+            Image boxSource = nowColBox != null ? nowColBox.GetComponent<Image>() : null;
+            TMP_Text valueSource = nowColBox != null ? nowColBox.Find("Col_Text")?.GetComponent<TMP_Text>() : null;
+            TMP_Text labelSource = nowColBox != null ? nowColBox.Find("NowCol_Text")?.GetComponent<TMP_Text>() : null;
+            Sprite billSprite = ResolveBillSprite(root);
+
+            // 슬라이더가 있던 자리에 놓습니다. 왼쪽은 '남는 자본' 아래 지갑, 오른쪽은 '배팅액' 아래 배팅표입니다.
+            RectTransform row = CreateCenteredRect(BillWagerRowName, group, new Vector2(0f, -140f), new Vector2(700f, 84f), layer);
+            Transform slider = group.Find("Betting_Slider");
+            if (slider != null) row.SetSiblingIndex(slider.GetSiblingIndex() + 1);
+
+            RectTransform addButton = CreateBoxButton("AddBill_Button", row, new Vector2(-190f, 0f), new Vector2(316f, 80f), boxSource, layer);
+            RectTransform walletBill = CreateBillImage("WalletBill_Image", addButton, new Vector2(-92f, 0f), 92f, billSprite, layer);
+            walletBill.GetComponent<Image>().enabled = true;
+            CreateWagerText("AddBill_Text", addButton, valueSource, "+100 Col", new Vector2(46f, 0f), new Vector2(190f, 60f), 34f, false, layer);
+
+            RectTransform table = CreateCenteredRect("BetTable", row, new Vector2(95f, 0f), new Vector2(130f, 84f), layer);
+            for (int i = 0; i < BillTableSlotCount; i++)
+            {
+                // 아래 지폐가 조금씩 보이도록 오른쪽 위로 어긋나게 쌓습니다.
+                CreateBillImage($"TableBill_{i + 1}", table, new Vector2(-24f + i * 12f, -6f + i * 3f), 100f, billSprite, layer);
+            }
+
+            TMP_Text countText = CreateWagerText("TableCount_Text", row, labelSource, "×1", new Vector2(196f, 0f), new Vector2(72f, 60f), 40f, true, layer);
+            countText.fontSizeMin = 22f;
+
+            RectTransform removeButton = CreateBoxButton("RemoveBill_Button", row, new Vector2(290f, 0f), new Vector2(116f, 70f), boxSource, layer);
+            TMP_Text removeLabel = CreateWagerText("RemoveBill_Text", removeButton, valueSource, "-100 Col", Vector2.zero, new Vector2(104f, 56f), 28f, true, layer);
+            removeLabel.fontSizeMin = 16f;
+
+            RectTransform flyLayer = CreateCenteredRect("BillFly_Layer", row, Vector2.zero, Vector2.zero, layer);
+            Stretch(flyLayer);
+            return row;
+        }
+
+        private static void BindBillWagerView(UI_BillWager view, Transform row)
+        {
+            var serialized = new SerializedObject(view);
+            Transform addButton = row.Find("AddBill_Button");
+            Transform removeButton = row.Find("RemoveBill_Button");
+            SetObject(serialized, "m_AddBillButton", addButton != null ? addButton.GetComponent<Button>() : null);
+            SetObject(serialized, "m_RemoveBillButton", removeButton != null ? removeButton.GetComponent<Button>() : null);
+            SetObject(serialized, "m_AddBillLabel", addButton != null ? addButton.Find("AddBill_Text")?.GetComponent<TMP_Text>() : null);
+            SetObject(serialized, "m_RemoveBillLabel", removeButton != null ? removeButton.Find("RemoveBill_Text")?.GetComponent<TMP_Text>() : null);
+            SetObject(serialized, "m_WalletBill", addButton != null ? addButton.Find("WalletBill_Image") as RectTransform : null);
+            SetObject(serialized, "m_TableCountText", row.Find("TableCount_Text")?.GetComponent<TMP_Text>());
+            SetObject(serialized, "m_FlyLayer", row.Find("BillFly_Layer") as RectTransform);
+
+            Transform table = row.Find("BetTable");
+            var bills = new List<Image>();
+            if (table != null)
+            {
+                foreach (Transform child in table)
+                {
+                    Image bill = child.GetComponent<Image>();
+                    if (bill != null) bills.Add(bill);
+                }
+            }
+
+            SerializedProperty billArray = serialized.FindProperty("m_TableBills");
+            billArray.arraySize = bills.Count;
+            for (int i = 0; i < bills.Count; i++)
+            {
+                billArray.GetArrayElementAtIndex(i).objectReferenceValue = bills[i];
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// 확정 도장과 그 왼쪽 안내 문구가 팀·금액과 잔액 미리보기를 담을 수 있게 맞춥니다.
+        /// 한 번 맞춘 뒤에는 다시 건드리지 않아 손으로 고친 배치를 보존합니다.
+        /// </summary>
+        private static void ConfigureWagerSummaryTexts(Transform root)
+        {
+            Transform stamp = FindDescendant(root, "ConfirmStamp_Group");
+            TMP_Text stampText = stamp != null ? FindDescendant(stamp, "Multiplier_Text")?.GetComponent<TMP_Text>() : null;
+            if (stampText != null && !stampText.enableAutoSizing)
+            {
+                // "블루에 / 300 Col / 걸기" 세 줄이 도장 테두리 장식 안쪽에 들어오도록 줄입니다.
+                stampText.fontSizeMax = stampText.fontSize;
+                stampText.fontSizeMin = 20f;
+                stampText.enableAutoSizing = true;
+                stampText.textWrappingMode = TextWrappingModes.NoWrap;
+                stampText.overflowMode = TextOverflowModes.Overflow;
+                stampText.margin = new Vector4(48f, 18f, 48f, 18f);
+                stampText.raycastTarget = false;
+            }
+
+            TMP_Text agreeText = FindDescendant(root, "Agree_Text")?.GetComponent<TMP_Text>();
+            if (agreeText != null && !agreeText.enableAutoSizing)
+            {
+                // 미리보기 세 줄을 담도록 위쪽 가장자리는 그대로 두고 아래로만 늘립니다.
+                const float summaryHeight = 130f;
+                RectTransform rect = agreeText.rectTransform;
+                float top = rect.anchoredPosition.y + (1f - rect.pivot.y) * rect.sizeDelta.y;
+                rect.sizeDelta = new Vector2(rect.sizeDelta.x, summaryHeight);
+                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, top - (1f - rect.pivot.y) * summaryHeight);
+                // 가장 긴 줄("맞히면 ×2 · 잔액 1,800 Col")이 한 줄에 들어오는 크기를 상한으로 둡니다.
+                agreeText.fontSizeMax = Mathf.Min(agreeText.fontSize, 30f);
+                agreeText.fontSizeMin = 22f;
+                agreeText.enableAutoSizing = true;
+                agreeText.alignment = TextAlignmentOptions.TopLeft;
+                agreeText.raycastTarget = false;
+            }
+        }
+
+        private static Sprite ResolveBillSprite(Transform root)
+        {
+            // 상단 바의 MY COL 아이콘과 같은 지폐 그림을 씁니다.
+            Transform topBarIcon = FindDescendant(root, "NowColInfo_Background")?.Find("Image");
+            Image icon = topBarIcon != null ? topBarIcon.GetComponent<Image>() : null;
+            if (icon != null && icon.sprite != null) return icon.sprite;
+
+            foreach (Object asset in AssetDatabase.LoadAllAssetRepresentationsAtPath(BillSpriteSheetPath))
+            {
+                if (asset is Sprite sprite && sprite.name == BillSpriteName) return sprite;
+            }
+
+            Debug.LogWarning("[StageBettingUiBuilder] Bill sprite was not found; bill images were left empty.");
+            return null;
+        }
+
+        private static RectTransform CreateCenteredRect(string name, Transform parent, Vector2 position, Vector2 size, int layer)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.layer = layer;
+            RectTransform rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            return rect;
+        }
+
+        private static RectTransform CreateBoxButton(string name, Transform parent, Vector2 position, Vector2 size, Image boxSource, int layer)
+        {
+            RectTransform rect = CreateCenteredRect(name, parent, position, size, layer);
+            Image image = rect.gameObject.AddComponent<Image>();
+            if (boxSource != null)
+            {
+                image.sprite = boxSource.sprite;
+                image.type = boxSource.type;
+                image.color = boxSource.color;
+                image.material = boxSource.material;
+            }
+            else
+            {
+                image.color = new Color(0.2f, 0.16f, 0.1f, 0.88f);
+            }
+
+            Button button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            rect.gameObject.AddComponent<UI_HoldRepeatTrigger>();
+            return rect;
+        }
+
+        private static RectTransform CreateBillImage(string name, Transform parent, Vector2 position, float size, Sprite sprite, int layer)
+        {
+            RectTransform rect = CreateCenteredRect(name, parent, position, new Vector2(size, size), layer);
+            Image image = rect.gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            return rect;
+        }
+
+        /// <summary>기존 금액 글자의 폰트와 색을 그대로 물려받는 글자를 만듭니다.</summary>
+        private static TMP_Text CreateWagerText(
+            string name,
+            Transform parent,
+            TMP_Text styleSource,
+            string value,
+            Vector2 position,
+            Vector2 size,
+            float fontSize,
+            bool autoSize,
+            int layer)
+        {
+            RectTransform rect = CreateCenteredRect(name, parent, position, size, layer);
+            TextMeshProUGUI text = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            if (styleSource != null)
+            {
+                text.font = styleSource.font;
+                text.fontSharedMaterial = styleSource.fontSharedMaterial;
+                text.color = styleSource.color;
+                text.fontStyle = styleSource.fontStyle;
+            }
+
+            text.text = value;
+            text.fontSize = fontSize;
+            text.alignment = TextAlignmentOptions.Center;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.raycastTarget = false;
+            if (autoSize)
+            {
+                text.fontSizeMax = fontSize;
+                text.fontSizeMin = 18f;
+                text.enableAutoSizing = true;
+            }
+
+            return text;
+        }
+
         [MenuItem("Tools/In The Arena/Install Result Save Recovery Controls")]
         public static void InstallSaveRecoveryControls()
         {
@@ -329,6 +602,8 @@ namespace InTheArena.MainGame.Editor
 
             EnsureUnitSlots(FindDescendant(root, "RedFaction_Group"));
             EnsureUnitSlots(FindDescendant(root, "BlueFaction_Group"));
+            // 프리팹을 다시 만들어도 지폐 판돈 입력이 빠지지 않도록 같은 설치 단계를 거칩니다.
+            EnsureBillWagerControls(root);
         }
 
         private static void EnsureUnitSlots(Transform factionGroup)

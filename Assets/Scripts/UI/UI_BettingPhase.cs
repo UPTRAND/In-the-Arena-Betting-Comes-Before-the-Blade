@@ -29,6 +29,10 @@ namespace InTheArena.UI
         [SerializeField] private TMP_Text m_InsuranceCountText;
         [SerializeField] private TMP_Text m_RerollCountText;
 
+        [Header("Wager")]
+        [Tooltip("지폐로 판돈을 올리고 내리는 입력 뷰입니다. 비어 있으면 자식에서 찾습니다.")]
+        [SerializeField] private UI_BillWager m_BillWager;
+
         private BettingPhase m_BettingPhase;
         private RoundContext m_RoundContext;
         private StagePlayerState m_PlayerState;
@@ -40,6 +44,20 @@ namespace InTheArena.UI
         private UI_ItemSlotPresenter m_RerollPresenter;
         private bool m_IsSubscribed;
         private CancellationTokenSource m_ItemUseLifetimeCancellation;
+
+        /// <summary>배팅 페이즈가 판돈 입력을 연결할 지폐 뷰입니다. 설치되지 않은 화면에서는 null입니다.</summary>
+        public UI_BillWager BillWager
+        {
+            get
+            {
+                if (m_BillWager == null)
+                {
+                    m_BillWager = GetComponentInChildren<UI_BillWager>(true);
+                }
+
+                return m_BillWager;
+            }
+        }
 
         protected override void Awake()
         {
@@ -191,6 +209,8 @@ namespace InTheArena.UI
 
             RefreshItemButtons();
             RefreshItemCounts();
+            // 사용이 취소되어 되돌려진 경우까지 포함해 추가 배팅권·보험이 반영된 잔액 미리보기를 맞춥니다.
+            if (bettingPhase != null) bettingPhase.RefreshWagerPreview();
             switch (coordinator.LastResult)
             {
                 case ItemPurchaseUseResult.PurchaseSucceeded:
