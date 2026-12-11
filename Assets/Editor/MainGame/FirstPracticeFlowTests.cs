@@ -1,5 +1,8 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
+using System.Reflection;
+using InTheArena.Save;
+using InTheArena.Tests.Editor;
 using InTheArena.UI;
 using InTheArena.Unit;
 using NUnit.Framework;
@@ -136,6 +139,127 @@ namespace InTheArena.MainGame.Editor
             var lost = new BetSettlement(false, 300, 0, 0, new[] { "WinningTeam" });
             Assert.That(UI_ResultPhase.FormatOutcome(draw), Is.EqualTo("무승부 · 생존 레드 1 / 블루 1"));
             Assert.That(UI_ResultPhase.FormatBalance(lost, 200, null), Is.EqualTo("지급 0 · 정산 후 200 Col"));
+        }
+
+        /// <summary>
+        /// '결과 보기'를 빠르게 두 번 눌러도 두 번째 입력이 방금 나타난 실전 입장이나 로비 복귀에 닿지 않습니다.
+        /// </summary>
+        [Test]
+        public void PracticeResultIgnoresTapsRightAfterEntryChoiceAppears()
+        {
+            var repository = new FakeSaveRepository();
+            SaveManager previous = SaveManager.Instance;
+            SaveManager save = CreatePracticeSaveManager(repository, out GameObject saveObject);
+            ResultPhase phase = CreatePracticeResultPhase(out GameObject phaseObject);
+            try
+            {
+                InvokePrivate(phase, "OnContinueClicked");
+                Assert.That(phase.IsPhaseCompleted, Is.False, "최종 금액을 공개하기 전에는 정산을 닫지 않습니다.");
+                Assert.That(save.IsFirstPracticeRequired, Is.True);
+
+                InvokePrivate(phase, "OnPayoutRevealCompleted");
+                Assert.That(save.IsFirstPracticeRequired, Is.False);
+                Assert.That(repository.SaveCallCount, Is.EqualTo(1));
+
+                InvokePrivate(phase, "OnContinueClicked");
+                InvokePrivate(phase, "OnContinueClicked");
+                InvokePrivate(phase, "OnSecondaryClicked");
+                Assert.That(phase.IsPhaseCompleted, Is.False, "입장 선택이 나타난 직후의 연타는 무시해야 합니다.");
+
+                ExpireFooterGuard(phase);
+                InvokePrivate(phase, "OnContinueClicked");
+                Assert.That(phase.IsPhaseCompleted, Is.True);
+                Assert.That(repository.SaveCallCount, Is.EqualTo(1), "완료 저장은 한 번만 합니다.");
+            }
+            finally
+            {
+                SetSaveManagerInstance(previous);
+                Object.DestroyImmediate(phaseObject);
+                Object.DestroyImmediate(saveObject);
+            }
+        }
+
+        /// <summary>'저장 다시 시도'가 성공한 순간의 연타도 실전 입장으로 넘어가지 않습니다.</summary>
+        [Test]
+        public void PracticeResultRetryAfterSaveFailureDoesNotEnterOnSameTap()
+        {
+            var repository = new FakeSaveRepository { FailNextSave = true };
+            SaveManager previous = SaveManager.Instance;
+            SaveManager save = CreatePracticeSaveManager(repository, out GameObject saveObject);
+            ResultPhase phase = CreatePracticeResultPhase(out GameObject phaseObject);
+            try
+            {
+                InvokePrivate(phase, "OnPayoutRevealCompleted");
+                Assert.That(save.IsFirstPracticeRequired, Is.True, "저장에 실패하면 연습 완료로 기록하지 않습니다.");
+
+                InvokePrivate(phase, "OnContinueClicked");
+                Assert.That(save.IsFirstPracticeRequired, Is.False, "같은 정산에서 다시 저장할 수 있어야 합니다.");
+                Assert.That(phase.IsPhaseCompleted, Is.False);
+
+                InvokePrivate(phase, "OnContinueClicked");
+                Assert.That(phase.IsPhaseCompleted, Is.False, "재시도가 성공한 직후의 연타는 무시해야 합니다.");
+
+                ExpireFooterGuard(phase);
+                InvokePrivate(phase, "OnSecondaryClicked");
+                Assert.That(phase.IsPhaseCompleted, Is.True);
+            }
+            finally
+            {
+                SetSaveManagerInstance(previous);
+                Object.DestroyImmediate(phaseObject);
+                Object.DestroyImmediate(saveObject);
+            }
+        }
+
+        /// <summary>개편 이후 생성해 연습이 필요한 저장을 가진 테스트용 SaveManager를 만듭니다.</summary>
+        private static SaveManager CreatePracticeSaveManager(FakeSaveRepository repository, out GameObject owner)
+        {
+            var state = new PlayerProgressState();
+            state.SetHearts(SaveManager.MaxHearts);
+            state.SetCreatedWithSchemaVersion(PlayerSaveValidator.CurrentSchemaVersion);
+
+            SetSaveManagerInstance(null);
+            owner = new GameObject("PracticeResultTestSaveManager");
+            SaveManager save = owner.AddComponent<SaveManager>();
+            save.InitializeForTests(repository, new FakeClock(), state);
+            SetSaveManagerInstance(save);
+            return save;
+        }
+
+        /// <summary>연습 스테이지의 정산을 막 시작한 결과 페이즈를 만듭니다.</summary>
+        private static ResultPhase CreatePracticeResultPhase(out GameObject owner)
+        {
+            var context = new RoundContext();
+            context.InitializeStage(AssetDatabase.LoadAssetAtPath<StageData>(PracticeStagePath));
+            Assert.That(context.IsPractice, Is.True);
+
+            owner = new GameObject("PracticeResultTestPhase");
+            ResultPhase phase = owner.AddComponent<ResultPhase>();
+            phase.InitializePhase(context);
+            InvokePrivate(phase, "InitializeResult");
+            return phase;
+        }
+
+        private static void SetSaveManagerInstance(SaveManager value)
+        {
+            PropertyInfo property = typeof(SaveManager).GetProperty("Instance", BindingFlags.Static | BindingFlags.Public);
+            Assert.That(property, Is.Not.Null);
+            property.SetValue(null, value);
+        }
+
+        private static void InvokePrivate(object target, string methodName)
+        {
+            MethodInfo method = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null, methodName);
+            method.Invoke(target, null);
+        }
+
+        /// <summary>보호 시간이 지난 뒤의 입력을 흉내 내도록 버튼이 바뀐 시각을 과거로 돌립니다.</summary>
+        private static void ExpireFooterGuard(ResultPhase phase)
+        {
+            FieldInfo field = typeof(ResultPhase).GetField("m_FooterChangedAt", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null);
+            field.SetValue(phase, Time.unscaledTime - ResultPhase.FooterChangeGuardSeconds - 0.01f);
         }
 
         [Test]

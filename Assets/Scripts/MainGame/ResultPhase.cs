@@ -28,8 +28,16 @@ namespace InTheArena.MainGame
             EntryUnavailable
         }
 
+        /// <summary>
+        /// 연습 정산의 버튼 자리에 실전 입장 선택이나 안내가 새로 나타난 뒤 입력을 받지 않는 시간(초)입니다.
+        /// '결과 보기'나 '저장 다시 시도'를 빠르게 두 번 누르면 두 번째 입력이 방금 바뀐 '레벨 입장'에 닿아
+        /// 정산을 읽기 전에 입장권을 쓰게 되므로, 화면이 바뀐 직후의 입력은 이전 버튼을 누른 것으로 봅니다.
+        /// </summary>
+        public const float FooterChangeGuardSeconds = 0.6f;
+
         private AwaitableCompletionSource m_PhaseCompletionSource;
         private PracticeResultState m_PracticeState;
+        private float m_FooterChangedAt = float.NegativeInfinity;
         private bool m_IsWin;
         private int m_RewardCall;
         private BettingPhase m_BettingPhase;
@@ -133,6 +141,7 @@ namespace InTheArena.MainGame
             m_PracticeState = Context != null && Context.IsPractice
                 ? PracticeResultState.AwaitingReveal
                 : PracticeResultState.None;
+            m_FooterChangedAt = float.NegativeInfinity;
             m_IsWin = Context.Settlement != null && Context.Settlement.IsWin;
             m_RewardCall = Context.Settlement != null ? Context.Settlement.PayoutCall : 0;
         }
@@ -186,6 +195,7 @@ namespace InTheArena.MainGame
             if (save != null && save.TryCompleteFirstPractice(out error))
             {
                 m_PracticeState = PracticeResultState.Saved;
+                MarkFooterChanged();
                 ShowPracticeEntryChoice();
                 return;
             }
@@ -238,15 +248,21 @@ namespace InTheArena.MainGame
                     CommitPracticeCompletion();
                     return;
                 case PracticeResultState.Saved:
+                    if (IsFooterChangeGuarded()) return;
                     if (StageManager.Instance != null && StageManager.Instance.PracticeFollowUpStage != null &&
                         !StageManager.Instance.TryReservePracticeFollowUp(out _))
                     {
                         // 입장권이 없으면 연습 완료 상태는 유지한 채 로비 복귀만 남깁니다.
                         m_PracticeState = PracticeResultState.EntryUnavailable;
+                        MarkFooterChanged();
                         SoundManager.Instance?.PlaySfx(SfxIds.ButtonNegative);
                         m_ResultUi?.SetFooter("로비로", null, "입장권이 부족합니다. 로비에서 입장권을 확인해 주세요.");
                         return;
                     }
+                    break;
+                case PracticeResultState.EntryUnavailable:
+                    // 입장권 부족 안내를 읽기 전에 연타로 로비에 나가지 않게 합니다.
+                    if (IsFooterChangeGuarded()) return;
                     break;
             }
 
@@ -257,10 +273,22 @@ namespace InTheArena.MainGame
         /// <summary>연습 완료 저장 뒤 실전에 입장하지 않고 로비로 돌아갑니다.</summary>
         private void OnSecondaryClicked()
         {
-            if (IsPhaseCompleted || m_PracticeState != PracticeResultState.Saved) return;
+            if (IsPhaseCompleted || m_PracticeState != PracticeResultState.Saved || IsFooterChangeGuarded()) return;
 
             CompletePhase();
             m_PhaseCompletionSource?.TrySetResult();
+        }
+
+        /// <summary>버튼의 뜻이 바뀐 시각을 기록합니다. 배속과 무관하게 실제 시간으로 잽니다.</summary>
+        private void MarkFooterChanged()
+        {
+            m_FooterChangedAt = Time.unscaledTime;
+        }
+
+        /// <summary>버튼의 뜻이 바뀐 직후라서 이번 입력을 무시해야 하는지 확인합니다.</summary>
+        private bool IsFooterChangeGuarded()
+        {
+            return Time.unscaledTime - m_FooterChangedAt < FooterChangeGuardSeconds;
         }
 
         public int GetRewardCall() => m_RewardCall;
