@@ -419,9 +419,11 @@ namespace InTheArena.MainGame
 
             if (m_TargetInfoText != null)
             {
-                m_TargetInfoText.text = context != null
-                    ? $"{context.TargetCall} Col"
-                    : "- Col";
+                m_TargetInfoText.text = context == null
+                    ? "- Col"
+                    : context.IsPractice
+                        ? "연습"
+                        : $"{context.TargetCall} Col";
             }
         }
 
@@ -1100,7 +1102,11 @@ namespace InTheArena.MainGame
             }
 
             Context.BetTicket = m_DraftTicket;
-            EventManager.Instance?.RecordBetPlaced(m_DraftTicket, Context.CurrentRound);
+            // 연습 Col 배팅은 퀘스트 집계에 남기지 않습니다.
+            if (!Context.IsPractice)
+            {
+                EventManager.Instance?.RecordBetPlaced(m_DraftTicket, Context.CurrentRound);
+            }
             SoundManager.Instance?.PlaySfx(SfxIds.ButtonPositive);
             StopAttention();
             AnimateNowCol(callBeforeBet, Context.CurrentCall);

@@ -166,6 +166,15 @@ namespace InTheArena.UI
             out string roundText,
             out string targetCallText)
         {
+            if (stageData != null && stageData.IsPractice)
+            {
+                // 연습판은 스테이지 번호와 목표가 없으므로 비용과 연습 재화를 안내합니다.
+                stageText = "무료 연습 경기";
+                roundText = "한 판 · 입장권 0장";
+                targetCallText = $"연습 {stageData.InitialCall} Col로 승부 예측";
+                return;
+            }
+
             int stageNumber = stageData != null ? stageData.StageNum : 0;
             int roundCount = stageData != null ? stageData.TotalRounds : 0;
             int targetCall = stageData != null ? stageData.TargetCall : 0;

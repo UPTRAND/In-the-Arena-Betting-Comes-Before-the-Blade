@@ -3,7 +3,7 @@ using System;
 namespace InTheArena.Save
 {
     /// <summary>
-    /// 플레이어 영구 상태를 JSON으로 직렬화하는 스키마 6 데이터입니다.
+    /// 플레이어 영구 상태를 JSON으로 직렬화하는 스키마 6·7 공용 데이터입니다.
     /// </summary>
     [Serializable]
     public sealed class PlayerSavePayload

@@ -23,6 +23,12 @@ namespace InTheArena.MainGame
         public int TargetCall => CurrentStageData != null ? CurrentStageData.TargetCall : 0;
         public int CurrentCall => StageSession.CurrentCall;
 
+        /// <summary>무료 연습판 여부입니다. 연습 Col은 이 세션 안에서만 지급·정산하고 영구 기록을 남기지 않습니다.</summary>
+        public bool IsPractice => CurrentStageData != null && CurrentStageData.IsPractice;
+
+        /// <summary>화면에 표시할 배팅 재화 단위입니다. 연습에서는 실전 Col과 구분합니다.</summary>
+        public string CallUnitLabel => IsPractice ? "연습 Col" : "Col";
+
         // 베팅 페이즈에서 확정된 팀 유닛 데이터 (UI/결과 표시용 평탄화 목록)
         public List<UnitData> TeamAUnitDatas { get; set; } = new List<UnitData>();
         public List<UnitData> TeamBUnitDatas { get; set; } = new List<UnitData>();

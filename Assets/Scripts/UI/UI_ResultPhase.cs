@@ -25,6 +25,14 @@ namespace InTheArena.UI
         [SerializeField] private RectTransform m_BettingsGroup;
         [SerializeField] private GameObject m_BettingBoxTemplate;
 
+        [Header("Match Outcome / Footer (비어 있으면 런타임에 기존 스타일로 생성)")]
+        [SerializeField] private TMP_Text m_OutcomeText;
+        [SerializeField] private TMP_Text m_BalanceText;
+        [SerializeField] private TMP_Text m_FooterInfoText;
+        [SerializeField] private TMP_Text m_ContinueLabel;
+        [SerializeField] private Button m_SecondaryButton;
+        [SerializeField] private TMP_Text m_SecondaryLabel;
+
         private readonly List<BetEntry> m_Entries = new List<BetEntry>(4);
         private readonly List<BettingBoxView> m_BettingBoxes = new List<BettingBoxView>(4);
 
@@ -37,11 +45,22 @@ namespace InTheArena.UI
         private Vector2 m_MyOddsStartPosition;
         private bool m_HasSummaryStartPositions;
         private bool m_ResultSfxPlayed;
+        private string m_UnitLabel = "Col";
+        private int m_CallAfterSettlement = -1;
+        private string m_DefaultContinueLabel;
+        private Vector2 m_ContinueButtonPosition;
+        private Vector2 m_ContinueButtonSize;
+        private bool m_HasContinueButtonLayout;
 
+        /// <summary>최종 지급액이 화면에 공개된 뒤에만 발생합니다.</summary>
         public event Action ContinueClicked;
+        public event Action SecondaryClicked;
         public event Action PayoutRevealCompleted;
 
         public RectTransform MyResultTransform => m_MyResult;
+
+        /// <summary>이번 정산의 최종 지급액이 공개되었는지 여부입니다.</summary>
+        public bool IsPayoutRevealed { get; private set; }
 
         protected override void Awake()
         {
@@ -52,15 +71,29 @@ namespace InTheArena.UI
                 m_ContinueButton.onClick.AddListener(OnContinueButtonClicked);
         }
 
-        public void Configure(RoundBetTicket ticket, CombatResultSnapshot combatResult, BetSettlement settlement)
+        /// <summary>
+        /// 이번 라운드의 확정 티켓·전투 결과·정산을 연결합니다.
+        /// <paramref name="callAfterSettlement"/>는 정산을 반영한 잔액이며 0 미만이면 표시하지 않습니다.
+        /// </summary>
+        public void Configure(
+            RoundBetTicket ticket,
+            CombatResultSnapshot combatResult,
+            BetSettlement settlement,
+            string unitLabel = "Col",
+            int callAfterSettlement = -1)
         {
             CancelResultAnimation();
             m_Ticket = ticket;
             m_CombatResult = combatResult;
             m_Settlement = settlement;
+            m_UnitLabel = string.IsNullOrEmpty(unitLabel) ? "Col" : unitLabel;
+            m_CallAfterSettlement = callAfterSettlement;
             m_ResultSfxPlayed = false;
+            IsPayoutRevealed = false;
             if (m_ContinueButton != null)
                 m_ContinueButton.interactable = true;
+            ResolveReferences();
+            SetFooter(null);
         }
 
         public void Refresh()
@@ -76,6 +109,9 @@ namespace InTheArena.UI
         /// <summary>항목별 판정을 순서대로 표시하고 무승부 3배 또는 팀 배당을 연출합니다.</summary>
         public void PlayResultAnimation()
         {
+            // 화면이 들어오는 동안 이미 최종 금액을 공개했다면 연출을 다시 시작하지 않습니다.
+            if (IsPayoutRevealed) return;
+
             CancelResultAnimation();
             if (m_Entries.Count == 0)
             {
@@ -124,7 +160,73 @@ namespace InTheArena.UI
             m_ResultSequence.AppendInterval(0.35f);
             m_ResultSequence.Append(BuildSummaryExitTween());
             m_ResultSequence.AppendInterval(0.08f);
-            m_ResultSequence.AppendCallback(ShowFinalResult);
+            m_ResultSequence.AppendCallback(() => ShowFinalResult());
+        }
+
+        /// <summary>
+        /// 진행 중인 연출을 건너뛰고 항목별 판정과 최종 지급액을 즉시 표시합니다.
+        /// 정산 도중 계속을 눌러도 최종 금액을 먼저 보여 주기 위한 경로입니다.
+        /// </summary>
+        public void RevealFinalResultImmediately()
+        {
+            if (IsPayoutRevealed) return;
+
+            CancelResultAnimation();
+            bool allCorrect = m_Entries.Count > 0;
+            for (int i = 0; i < m_BettingBoxes.Count; i++)
+            {
+                m_BettingBoxes[i].RevealImmediately();
+                if (i < m_Entries.Count && !m_Entries[i].IsCorrect) allCorrect = false;
+            }
+
+            if (m_Entries.Count > 0)
+            {
+                int odds = !allCorrect
+                    ? 0
+                    : m_Ticket != null && m_Ticket.Faction == FactionPrediction.Draw ? 3 : 1 << m_Entries.Count;
+                UpdateOdds(odds);
+            }
+
+            HideSummaryImmediately(m_MyBet);
+            HideSummaryImmediately(m_MyOdds);
+            ShowFinalResult(true);
+        }
+
+        /// <summary>
+        /// 결과 화면 하단의 주 버튼 문구, 보조 버튼, 안내 한 줄을 설정합니다.
+        /// 주 버튼 문구가 비어 있으면 기본 문구로 되돌리고, 보조 버튼 문구가 비어 있으면 숨깁니다.
+        /// </summary>
+        public void SetFooter(string primaryLabel, string secondaryLabel = null, string info = null)
+        {
+            bool needsExtras = !string.IsNullOrEmpty(secondaryLabel) || !string.IsNullOrEmpty(info);
+            if (needsExtras) EnsureFooterElements();
+
+            if (m_ContinueLabel != null)
+            {
+                m_ContinueLabel.text = string.IsNullOrEmpty(primaryLabel) ? m_DefaultContinueLabel : primaryLabel;
+            }
+
+            bool hasSecondary = !string.IsNullOrEmpty(secondaryLabel) && m_SecondaryButton != null;
+            if (m_SecondaryButton != null)
+            {
+                m_SecondaryButton.gameObject.SetActive(hasSecondary);
+                m_SecondaryButton.interactable = hasSecondary;
+                if (hasSecondary && m_SecondaryLabel != null) m_SecondaryLabel.text = secondaryLabel;
+            }
+            LayoutFooterButtons(hasSecondary);
+
+            if (m_FooterInfoText != null)
+            {
+                bool hasInfo = !string.IsNullOrEmpty(info);
+                m_FooterInfoText.gameObject.SetActive(hasInfo);
+                m_FooterInfoText.text = hasInfo ? info : string.Empty;
+            }
+        }
+
+        /// <summary>주 버튼 입력 가능 여부를 바꿉니다. 선택지가 하나만 남았을 때 사용합니다.</summary>
+        public void SetPrimaryInteractable(bool interactable)
+        {
+            if (m_ContinueButton != null) m_ContinueButton.interactable = interactable;
         }
 
         public void CancelResultAnimation()
@@ -234,9 +336,11 @@ namespace InTheArena.UI
 
         private void ResetSummaryDisplay()
         {
-            if (m_BetText != null) m_BetText.text = $"{m_Ticket?.WagerCall ?? 0} Col";
+            if (m_BetText != null) m_BetText.text = $"{m_Ticket?.WagerCall ?? 0} {m_UnitLabel}";
             UpdateOdds(0);
-            if (m_ResultText != null) m_ResultText.text = "0 Col";
+            if (m_ResultText != null) m_ResultText.text = $"0 {m_UnitLabel}";
+            RefreshOutcomeText();
+            if (m_BalanceText != null) m_BalanceText.gameObject.SetActive(false);
 
             ResetSummaryTransform(m_MyBet, m_MyBetStartPosition);
             ResetSummaryTransform(m_MyOdds, m_MyOddsStartPosition);
@@ -266,9 +370,14 @@ namespace InTheArena.UI
             return sequence;
         }
 
-        private void ShowFinalResult()
+        private void ShowFinalResult(bool immediate = false)
         {
-            if (m_MyResult == null) return;
+            if (m_MyResult == null)
+            {
+                NotifyPayoutRevealed();
+                return;
+            }
+
             if (!m_ResultSfxPlayed && m_Settlement != null)
             {
                 m_ResultSfxPlayed = true;
@@ -278,19 +387,199 @@ namespace InTheArena.UI
 
             int payout = Mathf.Max(0, m_Settlement?.PayoutCall ?? 0);
             m_MyResult.gameObject.SetActive(true);
-            m_MyResult.localScale = Vector3.one * 0.82f;
             CanvasGroup group = GetCanvasGroup(m_MyResult);
-            group.alpha = 0f;
-
             KillSequence(ref m_FinalResultSequence);
+
+            if (immediate)
+            {
+                m_MyResult.localScale = Vector3.one;
+                group.alpha = 1f;
+                if (m_ResultText != null) m_ResultText.text = $"{payout} {m_UnitLabel}";
+                NotifyPayoutRevealed();
+                return;
+            }
+
+            m_MyResult.localScale = Vector3.one * 0.82f;
+            group.alpha = 0f;
             m_FinalResultSequence = DOTween.Sequence().SetTarget(m_MyResult).SetUpdate(true);
             m_FinalResultSequence.Join(group.DOFade(1f, 0.2f));
             m_FinalResultSequence.Join(m_MyResult.DOScale(1f, 0.32f).SetEase(Ease.OutBack));
             m_FinalResultSequence.Join(DOTween.To(() => 0, value =>
             {
-                if (m_ResultText != null) m_ResultText.text = $"{value} Col";
+                if (m_ResultText != null) m_ResultText.text = $"{value} {m_UnitLabel}";
             }, payout, payout > 0 ? 0.65f : 0.15f).SetEase(Ease.OutCubic));
-            m_FinalResultSequence.OnComplete(() => PayoutRevealCompleted?.Invoke());
+            m_FinalResultSequence.OnComplete(NotifyPayoutRevealed);
+        }
+
+        /// <summary>최종 지급액 공개를 한 번만 알리고 정산 후 잔액을 함께 표시합니다.</summary>
+        private void NotifyPayoutRevealed()
+        {
+            if (IsPayoutRevealed) return;
+            IsPayoutRevealed = true;
+            ShowBalanceText();
+            PayoutRevealCompleted?.Invoke();
+        }
+
+        /// <summary>기록된 전투 결과의 승패와 팀별 생존 수를 한 줄로 표시합니다.</summary>
+        private void RefreshOutcomeText()
+        {
+            if (m_CombatResult == null)
+            {
+                if (m_OutcomeText != null) m_OutcomeText.gameObject.SetActive(false);
+                return;
+            }
+
+            EnsureOutcomeElements();
+            if (m_OutcomeText == null) return;
+            m_OutcomeText.gameObject.SetActive(true);
+            m_OutcomeText.text = FormatOutcome(m_CombatResult);
+        }
+
+        private void ShowBalanceText()
+        {
+            if (m_CallAfterSettlement < 0 || m_Settlement == null) return;
+            EnsureOutcomeElements();
+            if (m_BalanceText == null) return;
+            m_BalanceText.gameObject.SetActive(true);
+            m_BalanceText.text = FormatBalance(m_Settlement, m_CallAfterSettlement, m_UnitLabel);
+        }
+
+        /// <summary>전투 결과 스냅샷의 승자와 생존 수를 그대로 문장으로 만듭니다.</summary>
+        public static string FormatOutcome(CombatResultSnapshot result)
+        {
+            if (result == null) return string.Empty;
+            string winner = result.Winner switch
+            {
+                Team.Red => "레드 승리",
+                Team.Blue => "블루 승리",
+                _ => "무승부"
+            };
+            return $"{winner} · 생존 레드 {result.RedAliveCount} / 블루 {result.BlueAliveCount}";
+        }
+
+        /// <summary>정산 결과의 지급액과 정산 후 잔액을 한 줄로 만듭니다.</summary>
+        public static string FormatBalance(BetSettlement settlement, int callAfterSettlement, string unitLabel)
+        {
+            if (settlement == null) return string.Empty;
+            string unit = string.IsNullOrEmpty(unitLabel) ? "Col" : unitLabel;
+            return $"지급 {Mathf.Max(0, settlement.PayoutCall)} · 정산 후 {Mathf.Max(0, callAfterSettlement)} {unit}";
+        }
+
+        private static void HideSummaryImmediately(RectTransform target)
+        {
+            if (target == null) return;
+            target.DOKill();
+            GetCanvasGroup(target).alpha = 0f;
+        }
+
+        /// <summary>프리팹에 연결되지 않은 결과 문구를 제목 글꼴로 만들어 빈 영역에 배치합니다.</summary>
+        private void EnsureOutcomeElements()
+        {
+            if (m_OutcomeText != null && m_BalanceText != null) return;
+            RectTransform panel = ContinuousPhasePresentation.GetResultPanel(transform);
+            TMP_Text template = FindDescendant(transform, "ResultText")?.GetComponent<TMP_Text>();
+            if (panel == null || template == null) return;
+
+            // 에디터의 미연결 직렬화 참조는 ??=로 판별할 수 없으므로 Unity null 비교를 사용합니다.
+            if (m_OutcomeText == null)
+            {
+                m_OutcomeText = CreatePanelText(template, panel, "Outcome_Text", new Vector2(0.5f, 1f), new Vector2(0f, -160f), new Vector2(620f, 60f), 34f);
+            }
+            if (m_BalanceText == null)
+            {
+                m_BalanceText = CreatePanelText(template, panel, "Balance_Text", new Vector2(0.5f, 0f), new Vector2(0f, 441f), new Vector2(620f, 56f), 32f);
+            }
+        }
+
+        /// <summary>보조 버튼과 안내 문구를 기존 계속 버튼·제목 스타일을 복제하여 준비합니다.</summary>
+        private void EnsureFooterElements()
+        {
+            if (m_ContinueButton == null) return;
+            RectTransform panel = ContinuousPhasePresentation.GetResultPanel(transform);
+            TMP_Text template = FindDescendant(transform, "ResultText")?.GetComponent<TMP_Text>();
+
+            if (m_FooterInfoText == null && panel != null && template != null)
+            {
+                m_FooterInfoText = CreatePanelText(template, panel, "FooterInfo_Text", new Vector2(0.5f, 0f), new Vector2(0f, 174f), new Vector2(650f, 50f), 26f);
+            }
+
+            if (m_SecondaryButton == null)
+            {
+                GameObject clone = Instantiate(m_ContinueButton.gameObject, m_ContinueButton.transform.parent);
+                clone.name = "SecondaryButton";
+                m_SecondaryButton = clone.GetComponent<Button>();
+                m_SecondaryLabel = clone.GetComponentInChildren<TMP_Text>(true);
+                if (m_SecondaryLabel != null) EnableLabelAutoSize(m_SecondaryLabel);
+                clone.SetActive(false);
+            }
+
+            if (m_SecondaryButton != null)
+            {
+                m_SecondaryButton.onClick.RemoveListener(OnSecondaryButtonClicked);
+                m_SecondaryButton.onClick.AddListener(OnSecondaryButtonClicked);
+            }
+        }
+
+        private static TMP_Text CreatePanelText(
+            TMP_Text template, RectTransform parent, string objectName,
+            Vector2 anchor, Vector2 position, Vector2 size, float fontSize)
+        {
+            TMP_Text text = Instantiate(template, parent);
+            text.name = objectName;
+            RectTransform rect = text.rectTransform;
+            rect.anchorMin = anchor;
+            rect.anchorMax = anchor;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            text.alignment = TextAlignmentOptions.Center;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.enableAutoSizing = true;
+            text.fontSizeMax = fontSize;
+            text.fontSizeMin = Mathf.Min(16f, fontSize);
+            text.fontSize = fontSize;
+            text.raycastTarget = false;
+            text.text = string.Empty;
+            return text;
+        }
+
+        private static void EnableLabelAutoSize(TMP_Text label)
+        {
+            float authored = label.fontSize;
+            label.enableAutoSizing = true;
+            label.fontSizeMax = authored;
+            label.fontSizeMin = Mathf.Min(22f, authored);
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+
+        /// <summary>보조 버튼이 있으면 두 버튼을 좌우로 나누고, 없으면 계속 버튼을 원래 자리로 되돌립니다.</summary>
+        private void LayoutFooterButtons(bool hasSecondary)
+        {
+            if (m_ContinueButton == null || !m_HasContinueButtonLayout) return;
+            RectTransform primary = m_ContinueButton.transform as RectTransform;
+            if (primary == null) return;
+
+            if (!hasSecondary)
+            {
+                primary.anchoredPosition = m_ContinueButtonPosition;
+                primary.sizeDelta = m_ContinueButtonSize;
+                return;
+            }
+
+            const float gap = 16f;
+            float width = Mathf.Min(m_ContinueButtonSize.x, 320f);
+            float offset = (width + gap) * 0.5f;
+            Vector2 size = new Vector2(width, m_ContinueButtonSize.y);
+            primary.sizeDelta = size;
+            primary.anchoredPosition = m_ContinueButtonPosition + Vector2.left * offset;
+            if (m_SecondaryButton.transform is RectTransform secondary)
+            {
+                secondary.anchorMin = primary.anchorMin;
+                secondary.anchorMax = primary.anchorMax;
+                secondary.pivot = primary.pivot;
+                secondary.sizeDelta = size;
+                secondary.anchoredPosition = m_ContinueButtonPosition + Vector2.right * offset;
+            }
         }
 
         private void ResolveReferences()
@@ -304,6 +593,29 @@ namespace InTheArena.UI
             m_BettingsGroup ??= FindDescendant(transform, "Bettins_Group") as RectTransform;
             m_BettingBoxTemplate ??= FindDescendant(m_BettingsGroup, "Betting_Box")?.gameObject;
             m_ContinueButton ??= FindButton("Btn_Next") ?? FindFirstButton(transform);
+            if (m_ContinueButton != null)
+            {
+                if (m_ContinueLabel == null)
+                {
+                    m_ContinueLabel = m_ContinueButton.GetComponentInChildren<TMP_Text>(true);
+                    if (m_ContinueLabel != null)
+                    {
+                        m_DefaultContinueLabel = m_ContinueLabel.text;
+                        EnableLabelAutoSize(m_ContinueLabel);
+                    }
+                }
+                else if (m_DefaultContinueLabel == null)
+                {
+                    m_DefaultContinueLabel = m_ContinueLabel.text;
+                }
+
+                if (!m_HasContinueButtonLayout && m_ContinueButton.transform is RectTransform continueRect)
+                {
+                    m_ContinueButtonPosition = continueRect.anchoredPosition;
+                    m_ContinueButtonSize = continueRect.sizeDelta;
+                    m_HasContinueButtonLayout = true;
+                }
+            }
         }
 
         private void CacheSummaryStartPositions()
@@ -394,11 +706,27 @@ namespace InTheArena.UI
             _ => "-"
         };
 
+        /// <summary>
+        /// 최종 지급액이 아직 공개되지 않았다면 연출을 건너뛰어 금액을 먼저 보여 주고,
+        /// 공개된 뒤의 입력만 다음 단계로 전달합니다.
+        /// </summary>
         private void OnContinueButtonClicked()
         {
             SoundManager.Instance?.PlaySfx(SfxIds.ButtonPositive);
-            CancelResultAnimation();
+            if (!IsPayoutRevealed)
+            {
+                RevealFinalResultImmediately();
+                return;
+            }
+
             ContinueClicked?.Invoke();
+        }
+
+        private void OnSecondaryButtonClicked()
+        {
+            if (!IsPayoutRevealed) return;
+            SoundManager.Instance?.PlaySfx(SfxIds.ButtonNegative);
+            SecondaryClicked?.Invoke();
         }
 
         private void OnDisable() => CancelResultAnimation();
@@ -407,7 +735,9 @@ namespace InTheArena.UI
         {
             CancelResultAnimation();
             if (m_ContinueButton != null) m_ContinueButton.onClick.RemoveListener(OnContinueButtonClicked);
+            if (m_SecondaryButton != null) m_SecondaryButton.onClick.RemoveListener(OnSecondaryButtonClicked);
             ContinueClicked = null;
+            SecondaryClicked = null;
             PayoutRevealCompleted = null;
             base.OnDestroy();
         }
@@ -461,6 +791,15 @@ namespace InTheArena.UI
                 Root.SetActive(true);
                 if (m_CorrectImage != null) m_CorrectImage.SetActive(m_Entry.IsCorrect);
                 if (m_WrongImage != null) m_WrongImage.SetActive(!m_Entry.IsCorrect);
+            }
+
+            /// <summary>연출 없이 판정 표시를 완료 상태로 둡니다.</summary>
+            public void RevealImmediately()
+            {
+                KillTween();
+                Reveal();
+                m_CanvasGroup.alpha = 1f;
+                if (m_RectTransform != null) m_RectTransform.localScale = Vector3.one;
             }
 
             public Tween PlayRevealTween()

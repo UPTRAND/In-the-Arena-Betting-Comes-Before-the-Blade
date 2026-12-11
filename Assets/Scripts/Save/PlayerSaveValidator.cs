@@ -16,7 +16,11 @@ namespace InTheArena.Save
 
     public static class PlayerSaveValidator
     {
-        public const int CurrentSchemaVersion = 6;
+        /// <summary>
+        /// 스키마 7은 필드를 추가하지 않습니다. 첫 경기 개편 이후 생성한 저장을
+        /// <see cref="PlayerSavePayload.createdWithSchemaVersion"/>으로 구분하기 위한 경계입니다.
+        /// </summary>
+        public const int CurrentSchemaVersion = 7;
 
         public static bool ValidateAndNormalize(PlayerSaveEnvelope envelope, IClock clock)
         {
@@ -108,6 +112,9 @@ namespace InTheArena.Save
                 payload.pendingStageReturn = null;
                 payload.emergencyIntroPending = false;
             }
+
+            // 최초 생성 스키마는 파일 스키마보다 클 수 없습니다. 재저장으로 파일 스키마가 올라가도 원래 값을 유지합니다.
+            payload.createdWithSchemaVersion = Math.Clamp(payload.createdWithSchemaVersion, 0, Math.Max(0, envelope.schemaVersion));
 
             payload.mailEntries = payload.mailEntries ?? Array.Empty<MailEntryPayload>();
             payload.completedOneShotRuleIds = payload.completedOneShotRuleIds ?? Array.Empty<string>();

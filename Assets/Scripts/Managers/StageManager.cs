@@ -64,6 +64,11 @@ namespace InTheArena.MainGame
         private const int StageClearGoldReward = 100;
         private const int StageClearStarReward = 1;
 
+        // 무료 연습판 상태. 연습은 도전 표식·퀘스트·클리어 보상을 남기지 않습니다.
+        private bool m_IsPracticeRun;
+        private StageData m_PracticeFollowUpStage;
+        private bool m_PracticeFollowUpReserved;
+
         public event Action<StageClearCommitState> OnStageClearCommitStateChanged;
 
         public StageData CurrentStageData => m_CurrentStageData;
@@ -75,6 +80,12 @@ namespace InTheArena.MainGame
 
         public StageClearCommitState StageClearCommitState => m_StageClearCommitState;
         public string LastStageClearSaveError => m_LastStageClearSaveError;
+
+        /// <summary>현재 실행 중인 스테이지가 무료 연습판인지 반환합니다.</summary>
+        public bool IsPracticeRun => m_IsPracticeRun;
+
+        /// <summary>연습 정산 뒤 바로 입장을 선택할 수 있는 실전 스테이지입니다. 없으면 로비로만 돌아갑니다.</summary>
+        public StageData PracticeFollowUpStage => m_IsPracticeRun ? m_PracticeFollowUpStage : null;
 
         private void SetStageClearCommitState(StageClearCommitState newState)
         {
@@ -123,6 +134,56 @@ namespace InTheArena.MainGame
             ClearStageProgressState();
         }
 
+        /// <summary>
+        /// 무료 연습 한 판을 시작합니다. 입장권을 쓰지 않으며 도전 기록·퀘스트·보상을 남기지 않습니다.
+        /// 정산에서 실전 입장을 고르면 <paramref name="followUpStage"/>를 이어서 시작합니다.
+        /// </summary>
+        public async Awaitable StartPracticeAsync(StageData practiceStage, StageData followUpStage, CancellationToken token = default)
+        {
+            if (practiceStage == null || !practiceStage.IsPractice)
+            {
+                Debug.LogError("[StageManager] 연습 스테이지 데이터가 아닙니다.");
+                return;
+            }
+
+            if (m_IsStageRunning || m_IsReturningToLobby)
+            {
+                return;
+            }
+
+            m_PracticeFollowUpStage = followUpStage != null && !followUpStage.IsPractice ? followUpStage : null;
+            await StartStageAsync(practiceStage, token);
+        }
+
+        /// <summary>
+        /// 연습 정산에서 실전 입장을 선택했을 때 일반 입장 규칙으로 입장권을 한 번만 사용합니다.
+        /// 자유 이용권이 활성 상태이면 기존 규칙대로 입장권을 유지합니다.
+        /// </summary>
+        public bool TryReservePracticeFollowUp(out string error)
+        {
+            error = null;
+            if (!m_IsPracticeRun || m_PracticeFollowUpStage == null)
+            {
+                error = "No follow-up stage is available.";
+                return false;
+            }
+
+            if (m_PracticeFollowUpReserved)
+            {
+                return true;
+            }
+
+            SaveManager save = SaveManager.Instance;
+            if (save == null || !save.TrySpendHeart())
+            {
+                error = "Not enough hearts.";
+                return false;
+            }
+
+            m_PracticeFollowUpReserved = true;
+            return true;
+        }
+
         /// <summary>스테이지를 한 번에 하나만 실행하고 취소 시 미완료 씬 로드를 마무리합니다.</summary>
         public async Awaitable StartStageAsync(StageData stageData, CancellationToken token = default)
         {
@@ -143,7 +204,9 @@ namespace InTheArena.MainGame
                 return;
             }
 
-            if (EventManager.Instance != null && !EventManager.Instance.TryStartStage(stageData.StageNum, out _))
+            // 연습판은 도전 시작 표식을 저장하지 않습니다. 도전 기록과 퀘스트 집계는 실전 경로에만 둡니다.
+            bool isPractice = stageData.IsPractice;
+            if (!isPractice && EventManager.Instance != null && !EventManager.Instance.TryStartStage(stageData.StageNum, out _))
             {
                 Debug.LogError("[StageManager] 도전 시작 표식을 저장하지 못해 스테이지 시작을 중단합니다.");
                 return;
@@ -163,12 +226,19 @@ namespace InTheArena.MainGame
 
             m_CurrentStageData = stageData;
             m_IsStageRunning = true;
+            m_IsPracticeRun = isPractice;
+            if (!isPractice)
+            {
+                m_PracticeFollowUpStage = null;
+            }
+            m_PracticeFollowUpReserved = false;
             m_CurrentRoundIndex = 0;
             SetStageClearCommitState(StageClearCommitState.None);
             m_PendingStageClearCandidate = null;
             m_PendingStageClearedEvent = null;
             m_LastStageClearSaveError = null;
 
+            StageData followUpStage = null;
             try
             {
                 await AsyncSceneLoader.LoadSceneAsync(
@@ -178,30 +248,93 @@ namespace InTheArena.MainGame
                     WaitForMainGameReadyAsync,
                     m_LoadingSceneName);
 
-                await RunStageLoopAsync(m_StageCts.Token);
+                if (isPractice)
+                {
+                    followUpStage = await RunPracticeMatchAsync(m_StageCts.Token);
+                }
+                else
+                {
+                    await RunStageLoopAsync(m_StageCts.Token);
+                }
             }
             catch (OperationCanceledException)
             {
                 Debug.LogWarning("[StageManager] 스테이지 취소됨");
-                StageEndReason reason = m_IsReturningToLobby ? StageEndReason.UserExit : StageEndReason.Error;
-                EventManager.Instance?.RecordStageEnded(reason);
+                if (!isPractice)
+                {
+                    StageEndReason reason = m_IsReturningToLobby ? StageEndReason.UserExit : StageEndReason.Error;
+                    EventManager.Instance?.RecordStageEnded(reason);
+                }
+                followUpStage = null;
                 await RecoverToLobbyAsync();
             }
             catch (Exception ex)
             {
                 Debug.LogException(ex);
-                EventManager.Instance?.RecordStageEnded(StageEndReason.Error);
+                if (!isPractice)
+                {
+                    EventManager.Instance?.RecordStageEnded(StageEndReason.Error);
+                }
+                followUpStage = null;
                 await RecoverToLobbyAsync();
             }
             finally
             {
                 CleanupRuntimeResources();
+                m_IsPracticeRun = false;
+                m_PracticeFollowUpStage = null;
+                m_PracticeFollowUpReserved = false;
                 // If we failed to save or are pending, we DO NOT clear the stage progress yet.
                 // We preserve it for recovery.
                 if (m_StageClearCommitState != StageClearCommitState.Failed && m_StageClearCommitState != StageClearCommitState.Pending)
                 {
                     ClearStageProgressState();
                 }
+            }
+
+            if (followUpStage != null)
+            {
+                await StartFollowUpStageAsync(followUpStage);
+            }
+        }
+
+        /// <summary>
+        /// 연습 한 라운드의 배팅·전투·정산을 기존 라운드 흐름으로 실행합니다.
+        /// 완료 저장과 실전 입장 선택은 정산 화면에서 처리하며, 여기서는 그 결과만 읽습니다.
+        /// </summary>
+        private async Awaitable<StageData> RunPracticeMatchAsync(CancellationToken token)
+        {
+            m_CurrentRoundIndex = 0;
+            m_Context.CurrentRound = 1;
+            Debug.Log("[StageManager] 무료 연습 경기 시작");
+            await RoundManager.Instance.RunRoundAsync(0, token);
+            token.ThrowIfCancellationRequested();
+
+            if (m_PracticeFollowUpReserved && m_PracticeFollowUpStage != null)
+            {
+                // 입장권은 정산 화면에서 이미 한 번 사용했습니다. 씬 전환은 실전 시작의 로딩 화면이 맡습니다.
+                return m_PracticeFollowUpStage;
+            }
+
+            await ReturnToLobbyAsync();
+            return null;
+        }
+
+        /// <summary>연습 정산에서 예약한 실전 스테이지를 시작하고, 시작하지 못하면 로비로 복구합니다.</summary>
+        private async Awaitable StartFollowUpStageAsync(StageData followUpStage)
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            await StartStageAsync(followUpStage);
+
+            if (Application.isPlaying && !m_IsStageRunning && !m_IsReturningToLobby &&
+                SceneManager.GetActiveScene().name != m_LobbySceneName)
+            {
+                Debug.LogWarning("[StageManager] 연습 뒤 실전 스테이지를 시작하지 못해 로비로 돌아갑니다.");
+                await RecoverToLobbyAsync();
             }
         }
 

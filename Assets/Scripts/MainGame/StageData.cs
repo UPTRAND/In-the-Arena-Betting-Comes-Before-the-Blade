@@ -36,6 +36,10 @@ namespace InTheArena.MainGame
         [SerializeField] private bool m_EnableFactionBet = true;
         [SerializeField, HideInInspector] private List<SpecialBetType> m_SpecialBetTypes = new List<SpecialBetType>();
 
+        [Header("\uC5F0\uC2B5 \uC124\uC815")]
+        [Tooltip("무료 연습판 데이터입니다. 입장권·도전 기록·퀘스트·클리어 보상·아이템을 처리하지 않고 연습 Col만 지급·정산합니다.")]
+        [SerializeField] private bool m_IsPractice;
+
         public string StageName => m_StageName;
         public StageRegion Region => m_Region;
         public int StageNum => m_StageNum;
@@ -47,6 +51,7 @@ namespace InTheArena.MainGame
         public List<RoundData> RoundDatas => m_RoundDatas ?? new List<RoundData>();
         public bool EnableFactionBet => m_EnableFactionBet;
         public IReadOnlyList<SpecialBetType> SpecialBetTypes => m_SpecialBetTypes;
+        public bool IsPractice => m_IsPractice;
         public string FullStageName => $"{m_StageName}-{m_StageNum}";
 
         public bool IsValid()
@@ -65,7 +70,8 @@ namespace InTheArena.MainGame
                 isValid = false;
             }
 
-            if (m_StageNum <= 0)
+            // 연습판은 스테이지 진행도와 목표가 없으므로 번호·목표 검사를 적용하지 않습니다.
+            if (!m_IsPractice && m_StageNum <= 0)
             {
                 Debug.LogError($"[StageData] {name}: \uC2A4\uD14C\uC774\uC9C0 \uBC88\uD638\uB294 0\uBCF4\uB2E4 \uCEE4\uC57C \uD569\uB2C8\uB2E4.");
                 isValid = false;
@@ -77,7 +83,7 @@ namespace InTheArena.MainGame
                 isValid = false;
             }
 
-            if (m_TargetCall <= m_InitialCall)
+            if (!m_IsPractice && m_TargetCall <= m_InitialCall)
             {
                 Debug.LogError($"[StageData] {name}: \uBAA9\uD45C Call({m_TargetCall})\uC740 \uC2DC\uC791 Call({m_InitialCall})\uBCF4\uB2E4 \uCEE4\uC57C \uD569\uB2C8\uB2E4.");
                 isValid = false;

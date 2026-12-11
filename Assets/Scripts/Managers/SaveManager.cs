@@ -62,6 +62,9 @@ public class SaveManager : Manager_Base
         }
     }
 
+    /// <summary>개편 이후 생성한 저장이 아직 무료 연습 한 판을 마치지 않았는지 반환합니다.</summary>
+    public bool IsFirstPracticeRequired => Availability == SaveAvailability.Ready && FirstPracticeRule.IsRequired(m_State);
+
     private bool m_IsSaving = false;
 
     private void Awake()
@@ -332,6 +335,36 @@ public class SaveManager : Manager_Base
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// 연습 정산이 끝난 뒤 연습 완료 상태만 영구 기록합니다. 연습 Col·Gold·아이템·퀘스트는 바꾸지 않습니다.
+    /// 이미 완료했거나 연습 대상이 아닌 저장에서는 저장 없이 성공을 반환합니다.
+    /// </summary>
+    public bool TryCompleteFirstPractice(out string error)
+    {
+        error = null;
+        if (m_IsReadOnly || m_State == null || Availability != SaveAvailability.Ready)
+        {
+            error = "Save data is unavailable.";
+            return false;
+        }
+
+        if (!FirstPracticeRule.IsRequired(m_State))
+        {
+            return true;
+        }
+
+        PlayerProgressState copy = m_State.DeepClone();
+        copy.AddCompletedOneShotRule(FirstPracticeRule.CompletedRuleId);
+        if (!TrySave(copy, out error))
+        {
+            return false;
+        }
+
+        m_State = copy;
+        StateChanged?.Invoke();
+        return true;
     }
 
     /// <summary>

@@ -1081,5 +1081,191 @@ namespace InTheArena.Tests.Editor
             var loadMainResult = storage.LoadMain();
             Assert.AreNotEqual(SaveFileReadStatus.Success, loadMainResult.Status);
         }
+
+        // ==========================================
+        // 첫 경기 무료 연습 저장 규칙
+        // ==========================================
+        private static PlayerProgressState CreateStateCreatedWith(int schemaVersion)
+        {
+            var state = new PlayerProgressState();
+            state.SetHearts(5);
+            state.SetCreatedWithSchemaVersion(schemaVersion);
+            return state;
+        }
+
+        [Test]
+        public void FirstPractice_NewSave_RequiresPractice()
+        {
+            var go = new GameObject("SaveManager");
+            var sm = go.AddComponent<SaveManager>();
+            sm.InitializeForTests(new FakeSaveRepository(), new FakeClock(), CreateStateCreatedWith(PlayerSaveValidator.CurrentSchemaVersion));
+
+            Assert.IsTrue(sm.IsFirstPracticeRequired);
+
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+
+        [TestCase(0)]
+        [TestCase(6)]
+        public void FirstPractice_SaveCreatedBeforeRevamp_UsesRealEntry(int createdWithSchemaVersion)
+        {
+            var go = new GameObject("SaveManager");
+            var sm = go.AddComponent<SaveManager>();
+            var repo = new FakeSaveRepository();
+            sm.InitializeForTests(repo, new FakeClock(), CreateStateCreatedWith(createdWithSchemaVersion));
+
+            Assert.IsFalse(sm.IsFirstPracticeRequired);
+            Assert.IsTrue(sm.TryCompleteFirstPractice(out _));
+            Assert.AreEqual(0, repo.SaveCallCount, "연습 대상이 아닌 저장은 다시 쓰지 않습니다.");
+
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void FirstPractice_SaveWithClearedStage_UsesRealEntry()
+        {
+            var state = CreateStateCreatedWith(PlayerSaveValidator.CurrentSchemaVersion);
+            state.SetClearedStageNumber(1);
+
+            Assert.IsFalse(FirstPracticeRule.IsRequired(state));
+            Assert.IsFalse(FirstPracticeRule.IsRequired(null));
+        }
+
+        [Test]
+        public void FirstPractice_Complete_SavesOnceAndOpensRealEntry()
+        {
+            var go = new GameObject("SaveManager");
+            var sm = go.AddComponent<SaveManager>();
+            var repo = new FakeSaveRepository();
+            sm.InitializeForTests(repo, new FakeClock(), CreateStateCreatedWith(PlayerSaveValidator.CurrentSchemaVersion));
+            int hearts = sm.Hearts;
+            int gold = sm.Gold;
+
+            Assert.IsTrue(sm.TryCompleteFirstPractice(out string error), error);
+            Assert.IsFalse(sm.IsFirstPracticeRequired);
+            Assert.AreEqual(1, repo.SaveCallCount);
+            Assert.IsTrue(repo.SavedState.HasCompletedOneShotRule(FirstPracticeRule.CompletedRuleId));
+            Assert.AreEqual(hearts, sm.Hearts, "연습 완료는 입장권을 쓰지 않습니다.");
+            Assert.AreEqual(gold, sm.Gold, "연습 완료는 Gold를 바꾸지 않습니다.");
+
+            Assert.IsTrue(sm.TryCompleteFirstPractice(out _));
+            Assert.AreEqual(1, repo.SaveCallCount, "이미 완료한 연습은 다시 저장하지 않습니다.");
+
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void FirstPractice_SaveFailure_KeepsPracticeRequiredUntilRetrySucceeds()
+        {
+            var go = new GameObject("SaveManager");
+            var sm = go.AddComponent<SaveManager>();
+            var repo = new FakeSaveRepository { FailNextSave = true };
+            sm.InitializeForTests(repo, new FakeClock(), CreateStateCreatedWith(PlayerSaveValidator.CurrentSchemaVersion));
+
+            Assert.IsFalse(sm.TryCompleteFirstPractice(out string error));
+            Assert.IsNotNull(error);
+            Assert.IsTrue(sm.IsFirstPracticeRequired, "저장 실패 시 연습 완료로 처리하지 않습니다.");
+
+            Assert.IsTrue(sm.TryCompleteFirstPractice(out _), "같은 정산에서 재시도할 수 있어야 합니다.");
+            Assert.IsFalse(sm.IsFirstPracticeRequired);
+            Assert.AreEqual(2, repo.SaveCallCount);
+
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void FirstPractice_ReadOnlySave_CannotComplete()
+        {
+            var go = new GameObject("SaveManager");
+            var sm = go.AddComponent<SaveManager>();
+            var repo = new FakeSaveRepository();
+            sm.InitializeForTests(repo, new FakeClock(), CreateStateCreatedWith(PlayerSaveValidator.CurrentSchemaVersion), isReadOnly: true);
+
+            Assert.IsFalse(sm.IsFirstPracticeRequired);
+            Assert.IsFalse(sm.TryCompleteFirstPractice(out string error));
+            Assert.IsNotNull(error);
+            Assert.AreEqual(0, repo.SaveCallCount);
+
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void Repository_NewSave_RequiresPracticeUntilCompletionIsSaved()
+        {
+            var clock = new FakeClock();
+            var repo = new PlayerSaveRepository(m_TempDir, m_FileName, clock);
+            SaveLoadResult created = repo.LoadOrCreate(CreateStateCreatedWith(PlayerSaveValidator.CurrentSchemaVersion));
+
+            Assert.AreEqual(SaveLoadStatus.CreatedDefaults, created.Status);
+            Assert.IsTrue(FirstPracticeRule.IsRequired(created.State));
+
+            // 정산 전에 이탈하면 완료 표식이 없으므로 다시 실행해도 연습부터 시작합니다.
+            SaveLoadResult relaunchedBeforeFinish = new PlayerSaveRepository(m_TempDir, m_FileName, clock).LoadOrCreate(new PlayerProgressState());
+            Assert.AreEqual(SaveLoadStatus.Success, relaunchedBeforeFinish.Status);
+            Assert.IsTrue(FirstPracticeRule.IsRequired(relaunchedBeforeFinish.State));
+
+            PlayerProgressState completed = created.State.DeepClone();
+            completed.AddCompletedOneShotRule(FirstPracticeRule.CompletedRuleId);
+            Assert.IsTrue(repo.TrySave(completed, out string error), error);
+
+            SaveLoadResult relaunchedAfterFinish = new PlayerSaveRepository(m_TempDir, m_FileName, clock).LoadOrCreate(new PlayerProgressState());
+            Assert.AreEqual(SaveLoadStatus.Success, relaunchedAfterFinish.Status);
+            Assert.AreEqual(PlayerSaveValidator.CurrentSchemaVersion, relaunchedAfterFinish.State.CreatedWithSchemaVersion);
+            Assert.IsFalse(FirstPracticeRule.IsRequired(relaunchedAfterFinish.State));
+        }
+
+        [Test]
+        public void Repository_Schema6Save_KeepsCreationVersionAcrossResave()
+        {
+            var clock = new FakeClock();
+            string mainPath = Path.Combine(m_TempDir, m_FileName);
+            var env = new PlayerSaveEnvelope
+            {
+                schemaVersion = 6,
+                payload = new PlayerSavePayload { createdWithSchemaVersion = 6, hearts = 5 }
+            };
+            env.checksum = JsonFileSaveStorage.ComputeChecksum(env);
+            File.WriteAllText(mainPath, JsonUtility.ToJson(env));
+
+            var repo = new PlayerSaveRepository(m_TempDir, m_FileName, clock);
+            SaveLoadResult loaded = repo.LoadOrCreate(new PlayerProgressState());
+
+            Assert.AreEqual(SaveLoadStatus.Success, loaded.Status);
+            Assert.AreEqual(6, loaded.State.CreatedWithSchemaVersion);
+            Assert.IsFalse(FirstPracticeRule.IsRequired(loaded.State), "개편 전에 만든 저장은 실전 입구를 씁니다.");
+
+            Assert.IsTrue(repo.TrySave(loaded.State, out string error), error);
+
+            var resaved = JsonUtility.FromJson<PlayerSaveEnvelope>(File.ReadAllText(mainPath));
+            Assert.AreEqual(PlayerSaveValidator.CurrentSchemaVersion, resaved.schemaVersion);
+            Assert.AreEqual(6, resaved.payload.createdWithSchemaVersion, "재저장으로 파일 스키마가 올라가도 생성 정보는 유지합니다.");
+
+            SaveLoadResult reloaded = new PlayerSaveRepository(m_TempDir, m_FileName, clock).LoadOrCreate(new PlayerProgressState());
+            Assert.AreEqual(SaveLoadStatus.Success, reloaded.Status);
+            Assert.AreEqual(6, reloaded.State.CreatedWithSchemaVersion);
+            Assert.IsFalse(FirstPracticeRule.IsRequired(reloaded.State));
+        }
+
+        [Test]
+        public void Validator_ClampsCreationVersionToFileSchema()
+        {
+            var env = new PlayerSaveEnvelope
+            {
+                schemaVersion = 6,
+                payload = new PlayerSavePayload { createdWithSchemaVersion = 99 }
+            };
+
+            Assert.IsTrue(PlayerSaveValidator.ValidateAndNormalize(env, new FakeClock()));
+            Assert.AreEqual(6, env.payload.createdWithSchemaVersion, "생성 스키마는 파일 스키마보다 클 수 없습니다.");
+
+            var legacy = new PlayerSaveEnvelope
+            {
+                schemaVersion = 5,
+                payload = new PlayerSavePayload { createdWithSchemaVersion = 7 }
+            };
+
+            Assert.IsTrue(PlayerSaveValidator.ValidateAndNormalize(legacy, new FakeClock()));
+            Assert.AreEqual(0, legacy.payload.createdWithSchemaVersion);
+        }
     }
 }

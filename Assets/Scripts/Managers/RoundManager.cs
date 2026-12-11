@@ -379,6 +379,13 @@ namespace InTheArena.MainGame
                 m_Context.CombatResult);
             m_Context.StageSession.ApplySettlement(m_Context.Settlement);
             m_Context.RecordCompletedRoundSettlement(m_Context.Settlement);
+
+            // 연습 Col의 배당은 연습 세션 안에서만 처리하고 퀘스트 집계에는 남기지 않습니다.
+            if (m_Context.IsPractice)
+            {
+                return;
+            }
+
             EventManager.Instance?.RecordBetSettled(
                 m_Context.BetTicket,
                 m_Context.CombatResult,
@@ -434,6 +441,12 @@ namespace InTheArena.MainGame
         private void CreateItemPurchaseUseCoordinator()
         {
             if (m_ItemPurchaseUseCoordinator != null || m_Context == null || m_PlayerState == null)
+            {
+                return;
+            }
+
+            // 연습판에서는 아이템 구매·소비를 열지 않습니다. Gold와 보유 아이템은 실전 경로에서만 바뀝니다.
+            if (m_CurrentStageData != null && m_CurrentStageData.IsPractice)
             {
                 return;
             }

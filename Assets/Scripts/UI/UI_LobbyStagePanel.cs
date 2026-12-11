@@ -17,6 +17,8 @@ namespace InTheArena.UI
         [SerializeField] private TMP_Text m_StartButtonLabel;
         [SerializeField] private Image m_BackgroundImage;
         [SerializeField] private List<StageData> m_StageDatas = new List<StageData>();
+        [Tooltip("개편 이후 생성한 저장이 실전 전에 한 번 치르는 무료 연습판 데이터입니다.")]
+        [SerializeField] private StageData m_PracticeStageData;
         [SerializeField] private Button m_ChestButton;
         [SerializeField] private List<ItemData> m_ChestItems = new List<ItemData>();
         [SerializeField] private LobbyPlazaController m_Plaza;
@@ -24,6 +26,7 @@ namespace InTheArena.UI
         private StageData m_Target;
         private bool m_PlazaSaveReady;
         private int m_PlazaStage;
+        private bool m_PracticeShown;
 
         protected override void Awake()
         {
@@ -58,15 +61,17 @@ namespace InTheArena.UI
 
             int next = GetNextStageNumber();
             m_Target = FindStage(next);
+            m_PracticeShown = IsPracticeRequired();
 
             if (m_LevelText != null)
             {
-                m_LevelText.text = m_Target != null ? m_Target.StageName : "\uC900\uBE44 \uC911";
+                m_LevelText.text = GetLevelCopy(m_Target, m_PracticeShown);
             }
 
             if (m_StartButtonLabel != null)
             {
-                m_StartButtonLabel.text = $"\uB808\uBCA8 {next}";
+                bool hasFreePass = SaveManager.Instance != null && SaveManager.Instance.HasActiveFreePass;
+                m_StartButtonLabel.text = GetStartButtonCopy(next, m_PracticeShown, hasFreePass);
             }
 
             RefreshBackground();
@@ -81,8 +86,46 @@ namespace InTheArena.UI
 
         private void Update()
         {
-            if (m_Plaza != null && IsLobbySceneActive() &&
-                (m_PlazaSaveReady != IsSaveReadyForPlaza() || m_PlazaStage != GetNextStageNumber())) Refresh();
+            if (!IsLobbySceneActive()) return;
+            if (m_PracticeShown != IsPracticeRequired() ||
+                (m_Plaza != null &&
+                 (m_PlazaSaveReady != IsSaveReadyForPlaza() || m_PlazaStage != GetNextStageNumber()))) Refresh();
+        }
+
+        /// <summary>새 플레이어의 주 버튼을 무료 연습 경기로 바꿔야 하는지 확인합니다.</summary>
+        private bool IsPracticeRequired()
+        {
+            return m_PracticeStageData != null &&
+                SaveManager.Instance != null && SaveManager.Instance.IsFirstPracticeRequired;
+        }
+
+        /// <summary>상단 안내에 연습 설명 또는 실전 스테이지 이름과 목표를 표시합니다.</summary>
+        public static string GetLevelCopy(StageData target, bool practice)
+        {
+            if (practice)
+            {
+                return "첫 경기 연습\n<size=60%>편성을 보고 승부를 예측하세요</size>";
+            }
+
+            if (target == null)
+            {
+                return "\uC900\uBE44 \uC911";
+            }
+
+            string targetCall = target.TargetCall.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            return $"{target.StageName}\n<size=60%>{target.TotalRounds}경기 안에 {targetCall} Col</size>";
+        }
+
+        /// <summary>시작 버튼에 행동과 입장권 비용을 함께 표시합니다.</summary>
+        public static string GetStartButtonCopy(int stageNumber, bool practice, bool hasActiveFreePass)
+        {
+            if (practice)
+            {
+                return "무료 연습 경기\n<size=56%>입장권 0장</size>";
+            }
+
+            string cost = hasActiveFreePass ? "자유 이용권 적용" : "입장권 1장";
+            return $"\uB808\uBCA8 {stageNumber} 입장\n<size=56%>{cost}</size>";
         }
 
         private int GetNextStageNumber()
@@ -135,6 +178,12 @@ namespace InTheArena.UI
 
         private void StartStage()
         {
+            if (IsPracticeRequired())
+            {
+                StartPractice();
+                return;
+            }
+
             if (m_Target == null)
             {
                 m_Target = FindStage(GetNextStageNumber());
@@ -171,6 +220,27 @@ namespace InTheArena.UI
 
             SoundManager.Instance?.PlaySfx(SfxIds.ButtonPositive);
             _ = StageManager.Instance.StartStageAsync(m_Target);
+        }
+
+        /// <summary>입장권을 쓰지 않고 무료 연습 한 판을 시작합니다. 정산에서 고를 실전 스테이지도 함께 넘깁니다.</summary>
+        private void StartPractice()
+        {
+            if (StageManager.Instance == null)
+            {
+                SoundManager.Instance?.PlaySfx(SfxIds.ButtonNegative);
+                Debug.LogError("[Lobby] StageManager was not found.");
+                return;
+            }
+
+            if (StageManager.Instance.IsStageRunning ||
+                (InTheArena.Util.LoadingProgressService.Instance != null &&
+                 InTheArena.Util.LoadingProgressService.Instance.IsLoading))
+            {
+                return;
+            }
+
+            SoundManager.Instance?.PlaySfx(SfxIds.ButtonPositive);
+            _ = StageManager.Instance.StartPracticeAsync(m_PracticeStageData, FindStage(GetNextStageNumber()));
         }
 
         private void OpenChest()

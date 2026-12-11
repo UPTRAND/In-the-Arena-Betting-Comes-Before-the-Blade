@@ -88,6 +88,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d451137f518a3500ab4064c397b69932, type: 2}
   - {fileID: 11400000, guid: e53a17035a1136136e9bc9520b4cd434, type: 2}
   - {fileID: 11400000, guid: 5fe6731fc44dfae566e2720540f0d795, type: 2}
+  m_PracticeStageData: {fileID: 11400000, guid: 3c50d2e55dc54508829e548cca3b69be, type: 2}
   m_ChestButton: {fileID: 3068965494008279497}
   m_ChestItems:
   - {fileID: 11400000, guid: 02608a05aae711b42904902f15cb23c7, type: 2}
