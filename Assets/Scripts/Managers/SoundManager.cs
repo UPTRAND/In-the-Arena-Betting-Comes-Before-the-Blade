@@ -14,6 +14,8 @@ internal static class SfxIds
     public const string UnitDeath = "unit_death";
     public const string UnitHit = "unit_hit";
     public const string UnitSkill = "unit_skill";
+    /// <summary>관전 중 한 팀의 앞줄이 무너졌을 때 한 번 울리는 신호음입니다.</summary>
+    public const string FrontLineBreak = "front_line_break";
 }
 
 [DisallowMultipleComponent]

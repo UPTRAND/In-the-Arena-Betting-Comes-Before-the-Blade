@@ -35,6 +35,10 @@ namespace InTheArena.UI
         [SerializeField] private TMP_Text[] m_RedUnitSlotTexts = new TMP_Text[6];
         [SerializeField] private TMP_Text[] m_BlueUnitSlotTexts = new TMP_Text[6];
 
+        [Header("Spectating")]
+        [Tooltip("내가 건 팀 표시와 앞줄 붕괴 신호입니다. 비어 있으면 자식에서 찾습니다.")]
+        [SerializeField] private UI_SpectatorSignals m_SpectatorSignals;
+
         [Header("Stage Information")]
         [SerializeField] private GameObject m_WinningTeamHistoryRoot;
         [SerializeField] private TMP_Text m_WinningTeamHistoryText;
@@ -197,6 +201,7 @@ namespace InTheArena.UI
             ApplyItemIcons();
             ResolveItemPresenters();
             SetBattleView(true);
+            ResetSpectatorSignals();
             Refresh();
         }
 
@@ -413,6 +418,7 @@ namespace InTheArena.UI
 
             m_CombatPhase.OnItemUsed += OnCombatItemUsed;
             m_CombatPhase.OnCombatStateChanged += RefreshCombatState;
+            m_CombatPhase.OnFrontLineCollapsed += OnFrontLineCollapsed;
             m_IsSubscribed = true;
         }
 
@@ -449,6 +455,7 @@ namespace InTheArena.UI
             {
                 m_CombatPhase.OnItemUsed -= OnCombatItemUsed;
                 m_CombatPhase.OnCombatStateChanged -= RefreshCombatState;
+                m_CombatPhase.OnFrontLineCollapsed -= OnFrontLineCollapsed;
             }
 
             m_IsSubscribed = false;
@@ -540,7 +547,53 @@ namespace InTheArena.UI
             RefreshCombatState();
             RefreshStageState();
             RefreshBetHistory();
+            RefreshBetMarker();
             RefreshItemButtons();
+        }
+
+        /// <summary>내가 건 팀 표시와 앞줄 붕괴 신호를 맡는 뷰입니다.</summary>
+        public UI_SpectatorSignals SpectatorSignals
+        {
+            get
+            {
+                if (m_SpectatorSignals == null)
+                {
+                    m_SpectatorSignals = GetComponentInChildren<UI_SpectatorSignals>(true);
+                }
+
+                return m_SpectatorSignals;
+            }
+        }
+
+        /// <summary>새 라운드의 HUD를 띄울 때 이전 라운드의 신호를 지우고 이번 배팅을 표시합니다.</summary>
+        private void ResetSpectatorSignals()
+        {
+            SpectatorSignals?.HideSignal();
+            RefreshBetMarker();
+        }
+
+        /// <summary>확정된 메인 배팅의 팀과 판돈을 전투 화면에 계속 보이게 합니다.</summary>
+        private void RefreshBetMarker()
+        {
+            UI_SpectatorSignals signals = SpectatorSignals;
+            if (signals == null) return;
+
+            RoundBetTicket ticket = m_RoundContext?.BetTicket;
+            if (ticket == null || !ticket.IsPlaced)
+            {
+                signals.ClearBet();
+                return;
+            }
+
+            signals.ShowBet(ticket.Faction, ticket.WagerCall, m_RoundContext.CallUnitLabel);
+        }
+
+        /// <summary>전투 단계가 알린 앞줄 붕괴를 내 배팅과 연결하여 한 번 보여줍니다.</summary>
+        private void OnFrontLineCollapsed(Team team)
+        {
+            RoundBetTicket ticket = m_RoundContext?.BetTicket;
+            FactionPrediction myBet = ticket != null && ticket.IsPlaced ? ticket.Faction : FactionPrediction.NotSelected;
+            SpectatorSignals?.PlayFrontLineCollapse(team, myBet);
         }
 
         private void RefreshCombatState()
@@ -1055,6 +1108,9 @@ namespace InTheArena.UI
             if (m_ItemSlot1Button != null) m_ItemSlot1Button.interactable = false;
             if (m_ItemSlot2Button != null) m_ItemSlot2Button.interactable = false;
             if (m_ItemSlot3Button != null) m_ItemSlot3Button.interactable = false;
+            // 닫힌 HUD에 신호나 배팅 표시가 남아 다음 라운드에 비치지 않게 합니다.
+            SpectatorSignals?.HideSignal();
+            SpectatorSignals?.ClearBet();
         }
 
         private void ClearBindings()

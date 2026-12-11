@@ -38,3 +38,5 @@ MonoBehaviour:
     m_Clip: {fileID: 8300000, guid: 819048a35d6f02347a41bad3c64b9489, type: 3}
   - m_Id: unit_skill
     m_Clip: {fileID: 8300000, guid: cc0e85d2cd8592e46a82c2f71998856e, type: 3}
+  - m_Id: front_line_break
+    m_Clip: {fileID: 8300000, guid: 0294b90d50bbf604680ba49bf7536f1c, type: 3}

@@ -150,6 +150,7 @@ namespace InTheArena.MainGame
             m_FirstEliminatedColumn = null;
             m_RedFirstEliminatedColumn = null;
             m_BlueFirstEliminatedColumn = null;
+            CollapsedFrontLineTeam = null;
             m_IsFinalEliminationPlaying = false;
             m_IsItemCastingSlowMotion = false;
 
@@ -263,20 +264,7 @@ namespace InTheArena.MainGame
 
             if (!(team == Team.Red ? m_RedFirstEliminatedColumn : m_BlueFirstEliminatedColumn).HasValue)
             {
-                bool columnHasLivingUnit = false;
-                foreach (var pair in m_UnitSlots)
-                {
-                    if (pair.Value.Team == key.Team &&
-                        pair.Value.CellIndex % TeamGridColumnCount == key.CellIndex % TeamGridColumnCount &&
-                        pair.Key != null &&
-                        !pair.Key.IsDead)
-                    {
-                        columnHasLivingUnit = true;
-                        break;
-                    }
-                }
-
-                if (!columnHasLivingUnit)
+                if (!HasLivingUnitInColumn(key))
                 {
                     FirstEliminatedColumnPrediction prediction = GetColumnPrediction(key.Team, key.CellIndex);
                     if (team == Team.Red) m_RedFirstEliminatedColumn = prediction;
@@ -289,10 +277,42 @@ namespace InTheArena.MainGame
                 ? UnitRegistry.RedAliveCount == 0
                 : UnitRegistry.BlueAliveCount == 0;
             OnCombatStateChanged?.Invoke();
+            TrySignalFrontLineCollapse(key);
             if (!teamEliminated || m_FinalDeathPresentationUnits.Contains(deadUnit)) return;
 
             deadUnit.HoldDeathPresentation();
             m_FinalDeathPresentationUnits.Add(deadUnit);
+        }
+
+        /// <summary>사망한 유닛과 같은 팀·같은 열에 아직 살아 있는 유닛이 있는지 확인합니다.</summary>
+        private bool HasLivingUnitInColumn(UnitSlotKey key)
+        {
+            foreach (var pair in m_UnitSlots)
+            {
+                if (pair.Value.Team == key.Team &&
+                    pair.Value.CellIndex % TeamGridColumnCount == key.CellIndex % TeamGridColumnCount &&
+                    pair.Key != null &&
+                    !pair.Key.IsDead)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 앞줄의 마지막 유닛이 쓰러졌는데 뒷줄이 아직 서 있으면, 이번 라운드에서 처음 한 번만 관전 신호를 보냅니다.
+        /// 뒷줄의 사망, 앞줄에 남은 유닛이 있는 사망, 팀 전멸은 이 장면이 아니므로 알리지 않습니다.
+        /// </summary>
+        private void TrySignalFrontLineCollapse(UnitSlotKey key)
+        {
+            if (CollapsedFrontLineTeam.HasValue || m_IsCombatEnded) return;
+            if (!FormationLayout.IsFrontCell(key.Team, key.CellIndex) || HasLivingUnitInColumn(key)) return;
+            if ((key.Team == Team.Red ? RedAliveCount : BlueAliveCount) <= 0) return;
+
+            CollapsedFrontLineTeam = key.Team;
+            OnFrontLineCollapsed?.Invoke(key.Team);
         }
 
         internal static FirstEliminatedColumnPrediction GetColumnPrediction(Team team, int cellIndex)
@@ -760,6 +780,15 @@ namespace InTheArena.MainGame
         }
 
         public event Action OnCombatStateChanged;
+
+        /// <summary>이번 라운드에서 앞줄이 먼저 무너진 팀입니다. 그런 장면이 아직 없으면 null입니다.</summary>
+        public Team? CollapsedFrontLineTeam { get; private set; }
+
+        /// <summary>
+        /// 한 팀의 앞줄이 모두 쓰러지고 뒷줄만 남은 순간에 라운드당 한 번 발생합니다.
+        /// 전투 시작과 소환에도 호출되는 OnCombatStateChanged와 달리 실제 사망에서만 판정합니다.
+        /// </summary>
+        public event Action<Team> OnFrontLineCollapsed;
 
         public override async Awaitable ExitPhaseAsync(CancellationToken token)
         {

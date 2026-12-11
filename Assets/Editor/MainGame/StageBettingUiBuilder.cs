@@ -24,6 +24,15 @@ namespace InTheArena.MainGame.Editor
         // MainContent 위쪽 가장자리 기준입니다. 연습판에서 비어 있는 메인 베팅 줄의 위와 아래입니다.
         private static readonly Vector2 PracticeGuideUpperPosition = new Vector2(0f, -704f);
         private static readonly Vector2 PracticeGuideLowerPosition = new Vector2(0f, -867f);
+        private const string BattleHudPrefabPath = "Assets/Prefabs/UI/HUD/UI_BattlePhaseHUD.prefab";
+        private const string SoundCatalogPath = "Assets/ScriptableObject/SoundCatalog.asset";
+        private const string FrontLineBreakClipPath = "Assets/Resources/SFX/FrontLine_Break.wav";
+        private const string SpectatorOverlayName = "Spectator_Overlay";
+        private const string MyBetBadgeName = "MyBet_Badge";
+        private const string FrontLineSignalName = "FrontLine_Signal";
+        // HUD 위쪽 가장자리 기준의 기본 자리입니다. 재생할 때는 아이템 바 바로 위로 다시 맞춥니다.
+        private static readonly Vector2 FrontLineSignalPosition = new Vector2(0f, -818f);
+        private static readonly Color MyBetGold = new Color(1f, 0.86f, 0.35f, 1f);
         private const string BillSpriteSheetPath = "Assets/Sprites/UI/Icon/item_sheet_preview_1280x256.png";
         private const string BillSpriteName = "item_sheet_preview_1280x256_3";
         private const int BillTableSlotCount = 5;
@@ -57,6 +66,7 @@ namespace InTheArena.MainGame.Editor
                             serialized.FindProperty("m_CombatItemTeamSelectionController").objectReferenceValue = picker;
                             serialized.ApplyModifiedPropertiesWithoutUndo();
                         }
+                        EnsureSpectatorSignals(root.transform);
                     }
                     PrefabUtility.SaveAsPrefabAsset(root, path);
                 }
@@ -369,6 +379,239 @@ namespace InTheArena.MainGame.Editor
 
             strip.gameObject.SetActive(false);
             return strip;
+        }
+
+        /// <summary>
+        /// 전투 HUD 프리팹에 내 배팅 표시와 앞줄 붕괴 신호만 설치하고, 신호음을 사운드 카탈로그에 등록합니다.
+        /// 다른 프리팹과 씬은 열거나 저장하지 않습니다. 이미 설치되어 있으면 배치를 그대로 두고 참조만 다시 연결합니다.
+        /// </summary>
+        [MenuItem("Tools/In The Arena/Install Spectator Signals")]
+        public static void InstallSpectatorSignals()
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(BattleHudPrefabPath);
+            try
+            {
+                UI_SpectatorSignals view = EnsureSpectatorSignals(root.transform);
+                if (view == null)
+                {
+                    Debug.LogError("[StageBettingUiBuilder] StatusBar was not found; the spectator signals were not installed.");
+                    return;
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(root, BattleHudPrefabPath);
+                Debug.Log("[StageBettingUiBuilder] Spectator signals installed.");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+
+            EnsureSfxEntry(SfxIds.FrontLineBreak, FrontLineBreakClipPath);
+        }
+
+        /// <summary>
+        /// 생존 막대 아래의 내 배팅 표시, 전투 상황 격자의 내 배팅 표시, 앞줄 붕괴 신호 띠를 만들고
+        /// UI_BattlePhaseHUD에 연결합니다. 모두 꺼 둔 채로 저장하며 전투 중에 HUD가 켭니다.
+        /// </summary>
+        private static UI_SpectatorSignals EnsureSpectatorSignals(Transform root)
+        {
+            RectTransform statusBar = root.Find("StatusBar") as RectTransform;
+            RectTransform redBar = statusBar != null ? statusBar.Find("RedTeam_Slider") as RectTransform : null;
+            RectTransform blueBar = statusBar != null ? statusBar.Find("BlueTeam_Slider") as RectTransform : null;
+            RectTransform timerBox = statusBar != null ? statusBar.Find("BattleTimer_Box") as RectTransform : null;
+            if (statusBar == null || redBar == null || blueBar == null) return null;
+
+            int layer = root.gameObject.layer;
+            // 한글 글리프가 있는 HUD 글자의 폰트를 물려받습니다.
+            TMP_Text styleSource = FindDescendant(root, "BallteSwap_Button")?.GetComponentInChildren<TMP_Text>(true);
+
+            Transform overlay = root.Find(SpectatorOverlayName);
+            bool created = overlay == null;
+            if (created)
+            {
+                overlay = BuildSpectatorOverlay(root, styleSource, layer);
+            }
+
+            Transform badge = statusBar.Find(MyBetBadgeName);
+            if (badge == null)
+            {
+                badge = BuildMyBetBadge(statusBar, styleSource, layer);
+            }
+
+            Transform battleGroup = FindDescendant(root, "Battle_Group");
+            GameObject redTag = EnsureGridBetTag(battleGroup, "RedBet_Tag", "RedTeam_Title", styleSource, layer);
+            GameObject blueTag = EnsureGridBetTag(battleGroup, "BlueBet_Tag", "BlueTeam_Title", styleSource, layer);
+
+            UI_SpectatorSignals view = overlay.GetComponent<UI_SpectatorSignals>();
+            if (view == null) view = overlay.gameObject.AddComponent<UI_SpectatorSignals>();
+
+            Transform signal = overlay.Find(FrontLineSignalName);
+            var serialized = new SerializedObject(view);
+            SetObject(serialized, "m_BetBadge", badge as RectTransform);
+            SetObject(serialized, "m_BetBadgeText", badge.Find("MyBet_Text")?.GetComponent<TMP_Text>());
+            SetObject(serialized, "m_RedGridTag", redTag);
+            SetObject(serialized, "m_BlueGridTag", blueTag);
+            SetObject(serialized, "m_Signal", signal as RectTransform);
+            SetObject(serialized, "m_SignalBackground", signal != null ? signal.GetComponent<Image>() : null);
+            SetObject(serialized, "m_SignalTitle", signal != null ? signal.Find("Signal_Title")?.GetComponent<TMP_Text>() : null);
+            SetObject(serialized, "m_SignalDetail", signal != null ? signal.Find("Signal_Detail")?.GetComponent<TMP_Text>() : null);
+            SetObject(serialized, "m_SignalFloor", root.Find("ItemAndSpeed_Area") as RectTransform);
+            SetObject(serialized, "m_RedBar", redBar);
+            SetObject(serialized, "m_BlueBar", blueBar);
+            if (created)
+            {
+                // 건 팀의 생존 막대 바로 위에 둡니다. 막대와 타이머 아래는 맨 윗줄 유닛이 서는 자리입니다.
+                // 팀 배팅은 가운데 타이머를 피해 바깥쪽에, 무승부는 같은 줄의 타이머 장식 위 가운데에 놓습니다.
+                Vector2 badgeSize = ((RectTransform)badge).sizeDelta;
+                float timerHalfWidth = timerBox != null ? timerBox.rect.width * 0.5f : 0f;
+                float badgeCenterX = timerHalfWidth + 10f + badgeSize.x * 0.5f;
+                float aboveBarY = GetEdgeBelowTop(statusBar, redBar, true) + 6f + badgeSize.y * 0.5f;
+                serialized.FindProperty("m_RedBadgePosition").vector2Value = new Vector2(-badgeCenterX, aboveBarY);
+                serialized.FindProperty("m_BlueBadgePosition").vector2Value = new Vector2(badgeCenterX, aboveBarY);
+                serialized.FindProperty("m_DrawBadgePosition").vector2Value = new Vector2(0f, aboveBarY);
+            }
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            UI_BattlePhaseHUD hud = root.GetComponent<UI_BattlePhaseHUD>();
+            if (hud != null)
+            {
+                var hudSerialized = new SerializedObject(hud);
+                SetObject(hudSerialized, "m_SpectatorSignals", view);
+                hudSerialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            return view;
+        }
+
+        /// <summary>
+        /// 부모의 위쪽 가장자리를 0으로 볼 때 대상 사각형의 위쪽 또는 아래쪽 가장자리가 놓인 높이입니다.
+        /// </summary>
+        private static float GetEdgeBelowTop(RectTransform parent, RectTransform target, bool topEdge)
+        {
+            var corners = new Vector3[4];
+            target.GetWorldCorners(corners);
+            float edge = parent.InverseTransformPoint(corners[topEdge ? 1 : 0]).y;
+            return edge - parent.rect.yMax;
+        }
+
+        private static Transform BuildSpectatorOverlay(Transform root, TMP_Text styleSource, int layer)
+        {
+            var overlayObject = new GameObject(SpectatorOverlayName, typeof(RectTransform));
+            overlayObject.layer = layer;
+            RectTransform overlay = (RectTransform)overlayObject.transform;
+            overlay.SetParent(root, false);
+            overlay.anchorMin = Vector2.zero;
+            overlay.anchorMax = Vector2.one;
+            overlay.offsetMin = Vector2.zero;
+            overlay.offsetMax = Vector2.zero;
+            // 전장 위, 아이템 바와 하단 패널 아래에 그립니다.
+            Transform spacer = root.Find("MainCameraArea_Spacer");
+            overlay.SetSiblingIndex(spacer != null ? spacer.GetSiblingIndex() + 1 : 1);
+
+            RectTransform signal = CreateCenteredRect(FrontLineSignalName, overlay, FrontLineSignalPosition, new Vector2(660f, 108f), layer);
+            signal.anchorMin = new Vector2(0.5f, 1f);
+            signal.anchorMax = new Vector2(0.5f, 1f);
+            signal.anchoredPosition = FrontLineSignalPosition;
+
+            // 팀 색으로 칠하는 띠입니다. 색은 재생할 때 정합니다.
+            Image background = signal.gameObject.AddComponent<Image>();
+            background.color = new Color(0.12f, 0.33f, 0.66f, 0.94f);
+            background.raycastTarget = false;
+            Outline frame = signal.gameObject.AddComponent<Outline>();
+            frame.effectColor = new Color(0.05f, 0.04f, 0.03f, 0.9f);
+            frame.effectDistance = new Vector2(4f, -4f);
+            CanvasGroup group = signal.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+
+            TMP_Text title = CreateWagerText("Signal_Title", signal, styleSource, string.Empty, new Vector2(0f, 18f), new Vector2(620f, 52f), 40f, true, layer);
+            title.fontSizeMin = 28f;
+            title.color = Color.white;
+            TMP_Text detail = CreateWagerText("Signal_Detail", signal, styleSource, string.Empty, new Vector2(0f, -29f), new Vector2(620f, 34f), 24f, true, layer);
+            detail.color = new Color(1f, 0.93f, 0.62f, 1f);
+
+            signal.gameObject.SetActive(false);
+            return overlay;
+        }
+
+        private static Transform BuildMyBetBadge(RectTransform statusBar, TMP_Text styleSource, int layer)
+        {
+            RectTransform badge = CreateCenteredRect(MyBetBadgeName, statusBar, Vector2.zero, new Vector2(380f, 44f), layer);
+            badge.anchorMin = new Vector2(0.5f, 1f);
+            badge.anchorMax = new Vector2(0.5f, 1f);
+
+            Image background = badge.gameObject.AddComponent<Image>();
+            background.color = new Color(0.07f, 0.09f, 0.14f, 0.92f);
+            background.raycastTarget = false;
+            Outline frame = badge.gameObject.AddComponent<Outline>();
+            frame.effectColor = new Color(MyBetGold.r, MyBetGold.g, MyBetGold.b, 0.85f);
+            frame.effectDistance = new Vector2(2f, -2f);
+
+            TMP_Text text = CreateWagerText("MyBet_Text", badge, styleSource, string.Empty, Vector2.zero, new Vector2(360f, 36f), 24f, true, layer);
+            text.color = MyBetGold;
+
+            badge.gameObject.SetActive(false);
+            return badge;
+        }
+
+        /// <summary>전투 상황 격자의 팀 이름 바로 아래에 내 배팅 표시를 만듭니다.</summary>
+        private static GameObject EnsureGridBetTag(Transform battleGroup, string tagName, string titleName, TMP_Text styleSource, int layer)
+        {
+            if (battleGroup == null) return null;
+            Transform existing = battleGroup.Find(tagName);
+            if (existing != null) return existing.gameObject;
+
+            RectTransform title = battleGroup.Find(titleName) as RectTransform;
+            if (title == null) return null;
+
+            TMP_Text text = CreateWagerText(tagName, battleGroup, styleSource, "내 배팅", Vector2.zero, new Vector2(220f, 34f), 26f, false, layer);
+            RectTransform rect = text.rectTransform;
+            rect.anchorMin = title.anchorMin;
+            rect.anchorMax = title.anchorMax;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            float titleCenterY = title.anchoredPosition.y + (0.5f - title.pivot.y) * title.sizeDelta.y;
+            rect.anchoredPosition = new Vector2(title.anchoredPosition.x + (0.5f - title.pivot.x) * title.sizeDelta.x, titleCenterY - 42f);
+            text.color = MyBetGold;
+            text.gameObject.SetActive(false);
+            return text.gameObject;
+        }
+
+        /// <summary>사운드 카탈로그에 효과음 항목이 없으면 추가합니다. 이미 클립이 연결된 항목은 건드리지 않습니다.</summary>
+        private static void EnsureSfxEntry(string id, string clipPath)
+        {
+            SoundCatalog catalog = AssetDatabase.LoadAssetAtPath<SoundCatalog>(SoundCatalogPath);
+            AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(clipPath);
+            if (catalog == null || clip == null)
+            {
+                Debug.LogError($"[StageBettingUiBuilder] SFX '{id}' was not registered. Catalog or clip is missing: {clipPath}");
+                return;
+            }
+
+            var serialized = new SerializedObject(catalog);
+            SerializedProperty entries = serialized.FindProperty("m_SfxEntries");
+            SerializedProperty target = null;
+            for (int i = 0; i < entries.arraySize; i++)
+            {
+                SerializedProperty entry = entries.GetArrayElementAtIndex(i);
+                if (entry.FindPropertyRelative("m_Id").stringValue == id)
+                {
+                    target = entry;
+                    break;
+                }
+            }
+
+            if (target != null && target.FindPropertyRelative("m_Clip").objectReferenceValue != null) return;
+            if (target == null)
+            {
+                entries.InsertArrayElementAtIndex(entries.arraySize);
+                target = entries.GetArrayElementAtIndex(entries.arraySize - 1);
+                target.FindPropertyRelative("m_Id").stringValue = id;
+            }
+
+            target.FindPropertyRelative("m_Clip").objectReferenceValue = clip;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(catalog);
+            AssetDatabase.SaveAssetIfDirty(catalog);
         }
 
         private static Sprite ResolveBillSprite(Transform root)
